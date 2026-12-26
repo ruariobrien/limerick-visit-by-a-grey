@@ -94,8 +94,25 @@ function drapeGeometry(mesh, terrain) {
   const cut = cutTriangles(positions, indices, terrain.data);
   const newCount = extendAttributes(geometry, originalCount, cut.added);
   const lifted = geometry.getAttribute('position').array;
+  const normalAttribute = geometry.getAttribute('normal');
+  const normals = normalAttribute ? normalAttribute.array : null;
+  const d = terrain.data.step / 2;
   for (let i = 1; i < lifted.length; i += 3) {
-    lifted[i] += terrain.heightAt(lifted[i - 1], lifted[i + 1]);
+    const x = lifted[i - 1];
+    const z = lifted[i + 1];
+    lifted[i] += terrain.heightAt(x, z);
+    if (normals === null) continue;
+    const ny = normals[i];
+    if (ny === 0) continue;
+    const sx = (terrain.heightAt(x + d, z) - terrain.heightAt(x - d, z)) / (2 * d);
+    const sz = (terrain.heightAt(x, z + d) - terrain.heightAt(x, z - d)) / (2 * d);
+    const nx = normals[i - 1] - sx * ny;
+    const nz = normals[i + 1] - sz * ny;
+    const length = Math.sqrt(nx * nx + ny * ny + nz * nz);
+    if (length === 0) continue;
+    normals[i - 1] = nx / length;
+    normals[i] = ny / length;
+    normals[i + 1] = nz / length;
   }
   geometry.applyMatrix4(world.clone().invert());
   const IndexArray = newCount <= 65535 ? Uint16Array : Uint32Array;

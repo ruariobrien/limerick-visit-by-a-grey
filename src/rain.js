@@ -301,7 +301,7 @@ export function createRain(scene) {
   rainGeometry.setDrawRange(0, Math.floor(STREAK_COUNT * intensity) * 2);
   splashes.count = Math.floor(SPLASH_COUNT * intensity);
 
-  function update(dt, cameraPosition, groundAt) {
+  function update(dt, cameraPosition, groundAt, playerGround = 0) {
     const delta = Number.isFinite(dt) ? Math.max(0, dt) : 0;
     updateWeather(delta);
     rainMaterial.uniforms.uTime.value += delta;
@@ -332,7 +332,8 @@ export function createRain(scene) {
     rainLines.visible = validCamera && streakCount > 0;
 
     splashes.count = Math.floor(SPLASH_COUNT * intensity);
-    splashes.visible = validCamera && cameraPosition.y <= 30 && splashes.count > 0;
+    splashes.visible = validCamera && playerGround >= -0.3 &&
+      cameraPosition.y - groundUniform.x <= 30 && splashes.count > 0;
   }
 
   return {

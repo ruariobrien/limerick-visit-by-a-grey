@@ -240,7 +240,7 @@ async function main() {
       if (game) game.update(dt);
       else saucer.update(dt);
       environment.update(dt, game ? game.focus : view.target);
-      rain.update(dt, camera.position, groundAt);
+      rain.update(dt, camera.position, terrain.heightAt, game ? groundAt(game.player.position.x, game.player.position.z) : 0);
       renderer.render(scene, camera);
 
       if (firstFrame) {
