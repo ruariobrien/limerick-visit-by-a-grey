@@ -33,7 +33,7 @@ function createLightColumn() {
   const material = new THREE.ShaderMaterial({
     uniforms: {
       color: { value: new THREE.Color(0x7dff9a) },
-      strength: { value: 0.5 },
+      strength: { value: 0.22 },
       opacity: { value: 0 }
     },
     vertexShader: `

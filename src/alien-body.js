@@ -256,11 +256,11 @@ export function createAlienBody() {
 
   const skinMaterial = new THREE.MeshPhysicalMaterial({
     name: 'alien-skin',
-    color: 0x9aa39b,
+    color: 0x777c7a,
     map: makeMottlingTexture(),
     roughness: 0.55,
     metalness: 0,
-    clearcoat: 0.25,
+    clearcoat: 0.15,
     clearcoatRoughness: 0.35,
     side: THREE.FrontSide
   });

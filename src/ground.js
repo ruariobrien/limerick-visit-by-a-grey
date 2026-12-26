@@ -701,7 +701,7 @@ export function buildGround(city) {
   const greens = Array.isArray(source.greens) ? source.greens : [];
   for (const green of greens) {
     if (green == null || !Array.isArray(green.p)) continue;
-    addFlatPieces(greensBuilder, waterCut.cut(green.p), 0.02, GRASS_UV_METRES, greenTint(green.k));
+    addFlatPieces(greensBuilder, waterCut.cut(green.p), 0.005, GRASS_UV_METRES, greenTint(green.k));
   }
   const greensGeometry = finishGeometry(greensBuilder);
 

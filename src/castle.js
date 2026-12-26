@@ -21,8 +21,8 @@ import { grassTexture, pavingTexture } from './textures.js';
 
 const UP = [0, 1, 0];
 const DOWN = [0, -1, 0];
-const PAVING_Y = 0.04;
-const GRASS_Y = 0.06;
+const PAVING_Y = 0.005;
+const GRASS_Y = 0.01;
 const PAVING_SCALE = 8;
 const GRASS_SCALE = 4;
 

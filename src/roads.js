@@ -7,7 +7,7 @@ const STONE_UV_METRES = 4;
 const METAL_UV_METRES = 1;
 const EPSILON = 1e-9;
 
-const SLAB_TOP = 0.02;
+const SLAB_TOP = 0;
 const SLAB_BOTTOM = -0.7;
 const PARAPET_THICKNESS = 0.35;
 const PARAPET_TOP = 1.05;
@@ -41,23 +41,23 @@ const PATH_KINDS = new Set([
 
 const LAYER_SPECS = [
   {
-    key: 'paths', texture: 'paving', y: 0.03,
+    key: 'paths', texture: 'paving', y: 0.01,
     polygonOffsetFactor: -4, polygonOffsetUnits: -16, colour: PATH_COLOUR
   },
   {
-    key: 'service', texture: 'asphalt', y: 0.05,
+    key: 'service', texture: 'asphalt', y: 0.01,
     polygonOffsetFactor: -5, polygonOffsetUnits: -20, colour: ASPHALT_COLOUR
   },
   {
-    key: 'default', texture: 'asphalt', y: 0.06,
+    key: 'default', texture: 'asphalt', y: 0.01,
     polygonOffsetFactor: -6, polygonOffsetUnits: -24, colour: ASPHALT_COLOUR
   },
   {
-    key: 'tertiary', texture: 'asphalt', y: 0.07,
+    key: 'tertiary', texture: 'asphalt', y: 0.01,
     polygonOffsetFactor: -7, polygonOffsetUnits: -28, colour: ASPHALT_COLOUR
   },
   {
-    key: 'major', texture: 'asphalt', y: 0.08,
+    key: 'major', texture: 'asphalt', y: 0.01,
     polygonOffsetFactor: -8, polygonOffsetUnits: -32, colour: ASPHALT_COLOUR
   }
 ];

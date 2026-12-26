@@ -66,7 +66,7 @@ function makeGroundWet(city) {
       if (!material || materials.has(material)) continue;
       materials.add(material);
       material.color.multiplyScalar(0.72);
-      material.roughness = 0.55;
+      material.roughness = 0.8;
       material.envMapIntensity = 1.3;
     }
   });

@@ -239,7 +239,7 @@ function createSky() {
 }
 
 function createSun() {
-  const sun = new THREE.DirectionalLight(0xe6ebf0, 1.1);
+  const sun = new THREE.DirectionalLight(0xe6ebf0, 0.8);
   sun.name = 'sun';
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
@@ -332,7 +332,7 @@ export function createEnvironment(scene, renderer, city) {
 
   const sun = createSun();
   sun.target.name = 'sun-target';
-  const hemisphere = new THREE.HemisphereLight(0xc4ced6, 0x5a564e, 1.5);
+  const hemisphere = new THREE.HemisphereLight(0xc4ced6, 0x5a564e, 1.6);
   hemisphere.name = 'sky-fill';
   const water = createWater(city, sunDirection);
 

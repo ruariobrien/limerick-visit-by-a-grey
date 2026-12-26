@@ -447,7 +447,7 @@ export function asphaltTexture() {
       colour.fillStyle = `rgba(${value},${value},${value},0.35)`;
       wrappedRect(colour, size, x, y, width, height);
     }
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 5; i++) {
       const x = random() * size;
       const y = random() * size;
       const rx = 25 + random() * 85;
@@ -455,7 +455,7 @@ export function asphaltTexture() {
       wrappedRadial(colour, size, x, y, rx, ry,
         'rgba(28,37,43,0.42)', 'rgba(28,37,43,0)');
       wrappedRadial(roughness, size, x, y, rx, ry,
-        'rgba(35,35,35,0.9)', 'rgba(35,35,35,0)');
+        'rgba(70,70,70,0.75)', 'rgba(70,70,70,0)');
     }
     for (let i = 0; i < 9; i++) {
       let x = random() * size;
