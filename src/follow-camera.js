@@ -122,6 +122,9 @@ export function createFollowCamera(options = {}) {
     pose.pitch = pitch;
 
     if (camera.view === 'first') {
+      if (input != null && typeof input.takeWheel === 'function') {
+        input.takeWheel();
+      }
       let walked = hasPrevious
         ? Math.hypot(px - previousX, pz - previousZ)
         : Math.max(0, speed) * step;

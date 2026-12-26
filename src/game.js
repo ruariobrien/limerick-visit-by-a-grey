@@ -1,0 +1,209 @@
+import * as THREE from 'three';
+import { createInput } from './input.js';
+import { createPlayer } from './player.js';
+import { createCameras } from './cameras.js';
+
+const MAX_DELTA = 0.1;
+const TITLE_RADIUS = 80;
+const TITLE_HEIGHT = 45;
+const TITLE_SPEED = 0.08;
+const LANDING_LOOK_RATE = 4;
+
+function readStart(exit) {
+  if (typeof window === 'undefined' || !window.location) return null;
+  const query = new URLSearchParams(window.location.search);
+  const at = query.get('at');
+  if (at === null && !query.has('skip')) return null;
+  if (at === null) return { x: exit.x, z: exit.z, yaw: 0 };
+
+  const parts = at.split(',');
+  if (parts.length !== 3 || parts.some(part => part.trim() === '')) {
+    throw new Error('The at query must contain three comma-separated numbers.');
+  }
+  const values = parts.map(part => Number(part.trim()));
+  if (!values.every(Number.isFinite)) {
+    throw new Error('The at query contains a non-finite number.');
+  }
+  return {
+    x: values[0],
+    z: values[1],
+    yaw: -values[2] * Math.PI / 180
+  };
+}
+
+export function createGame({ camera, scene, element, world, castle, saucer, alien, bounds, groundAt }) {
+  const titlePanel = document.getElementById('title');
+  const helpPanel = document.getElementById('help');
+  const heightPanel = document.getElementById('height');
+  const skipPanel = document.getElementById('skip');
+  const startButton = document.getElementById('land-button');
+
+  const start = readStart(saucer.exit);
+  const input = createInput(element);
+  const player = createPlayer({
+    world,
+    input,
+    x: start ? start.x : saucer.exit.x,
+    z: start ? start.z : saucer.exit.z,
+    yaw: start ? start.yaw : 0,
+    groundAt
+  });
+  const cameras = createCameras({ camera, scene, world, input, bounds, groundAt });
+  const saucerCraft = saucer.group.getObjectByName('saucer-craft');
+
+  const courtyardTarget = new THREE.Vector3(castle.courtyard.x, 0, castle.courtyard.z);
+  const focus = courtyardTarget.clone();
+  const landingLook = courtyardTarget.clone();
+  const saucerPosition = new THREE.Vector3();
+  let state = 'title';
+  let helpVisible = true;
+  let titleAngle = 0;
+
+  function updatePanels() {
+    titlePanel.hidden = state !== 'title';
+    skipPanel.hidden = state !== 'landing';
+    helpPanel.hidden = state !== 'playing' || !helpVisible;
+
+    const showHeight = state === 'playing' && cameras.mode === 'world';
+    heightPanel.hidden = !showHeight;
+    if (showHeight) {
+      const text = `Height ${Math.round(cameras.height)} m · E up · Q down · M back to the alien`;
+      if (heightPanel.textContent !== text) heightPanel.textContent = text;
+    }
+  }
+
+  function updateTitleCamera() {
+    camera.position.set(
+      castle.courtyard.x + Math.sin(titleAngle) * TITLE_RADIUS,
+      TITLE_HEIGHT,
+      castle.courtyard.z + Math.cos(titleAngle) * TITLE_RADIUS
+    );
+    camera.lookAt(courtyardTarget);
+    focus.copy(courtyardTarget);
+  }
+
+  function startLanding() {
+    if (state !== 'title') return;
+    state = 'landing';
+    startButton.blur();
+    input.capture(false);
+    player.enabled = false;
+    alien.group.visible = false;
+    camera.position.set(-24, 1.8, -21);
+    landingLook.copy(courtyardTarget);
+    camera.lookAt(landingLook);
+    updatePanels();
+  }
+
+  function showPlayer(x, z, yaw, glide) {
+    player.teleport(x, z, yaw);
+    // Discard mouse input gathered while the landing camera had control.
+    input.takeLook();
+    input.takeWheel();
+    state = 'playing';
+    player.enabled = true;
+    alien.group.visible = true;
+    alien.group.position.copy(player.position);
+    alien.group.rotation.y = player.bodyYaw;
+    if (glide) cameras.blendFrom(1);
+    input.capture(true);
+    updatePanels();
+  }
+
+  function finishLanding() {
+    showPlayer(saucer.exit.x, saucer.exit.z, 0, true);
+  }
+
+  function skipLanding() {
+    if (state !== 'landing') return;
+    saucer.skip();
+    finishLanding();
+  }
+
+  function updateLanding(dt) {
+    saucer.update(dt);
+    saucerCraft.getWorldPosition(saucerPosition);
+    const factor = 1 - Math.exp(-LANDING_LOOK_RATE * dt);
+    landingLook.lerp(saucerPosition, factor);
+    camera.position.set(-24, 1.8, -21);
+    camera.lookAt(landingLook);
+  }
+
+  input.onPress('Enter', () => {
+    if (state === 'title') startLanding();
+    else if (state === 'landing') skipLanding();
+  });
+  input.onPress('Space', () => {
+    if (state === 'landing') skipLanding();
+  });
+  input.onPress('KeyV', () => {
+    if (state === 'playing') cameras.toggleView();
+  });
+  input.onPress('KeyM', () => {
+    if (state === 'playing') cameras.toggleWorld(player);
+  });
+  input.onPress('KeyH', () => {
+    if (state === 'playing') {
+      helpVisible = !helpVisible;
+      updatePanels();
+    }
+  });
+  input.onPress('KeyR', () => {
+    if (state === 'playing') {
+      player.teleport(castle.gate.x, castle.gate.z - 3, Math.PI);
+    }
+  });
+
+  startButton.addEventListener('click', () => {
+    if (state === 'title') startLanding();
+  });
+  element.addEventListener('click', () => {
+    if (state === 'landing') skipLanding();
+  });
+
+  alien.group.visible = false;
+  player.enabled = false;
+  input.capture(false);
+
+  if (start) {
+    saucer.skip();
+    showPlayer(start.x, start.z, start.yaw, false);
+  } else {
+    updateTitleCamera();
+    updatePanels();
+  }
+
+  function update(dt) {
+    const step = Number.isFinite(dt) ? Math.min(Math.max(dt, 0), MAX_DELTA) : 0;
+
+    if (state === 'title') {
+      titleAngle += step * TITLE_SPEED;
+      updateTitleCamera();
+    } else if (state === 'landing') {
+      updateLanding(step);
+      if (saucer.done) finishLanding();
+    } else {
+      player.enabled = cameras.mode !== 'world';
+      player.update(step);
+      alien.group.position.copy(player.position);
+      alien.group.rotation.y = player.bodyYaw;
+      alien.update(step, player.speed);
+      alien.setHeadVisible(!cameras.headHidden);
+      cameras.update(step, player, alien.eyeHeight);
+      saucer.update(step);
+      focus.copy(cameras.focus);
+    }
+
+    updatePanels();
+  }
+
+  return {
+    update,
+    focus,
+    player,
+    cameras,
+    get state() {
+      return state;
+    }
+  };
+}

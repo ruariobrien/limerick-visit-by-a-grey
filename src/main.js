@@ -1,17 +1,22 @@
 import * as THREE from 'three';
 import { buildCity } from './city.js';
+import { buildCastle } from './castle.js';
 import { createEnvironment } from './environment.js';
 import { createRain } from './rain.js';
+import { createSaucer } from './saucer.js';
+import { createAlien } from './alien.js';
+import { createCollision } from './collision.js';
+import { cityWallPieces } from './city-walls.js';
+import { createGame } from './game.js';
 
 const DEFAULT_CAMERA_POSITION = new THREE.Vector3(-8, 30, -120);
 const DEFAULT_LOOK_AT = new THREE.Vector3(0, 0, 0);
 const MAX_DELTA = 0.1;
+const groundAt = () => 0;
 
 function readView() {
   const query = new URLSearchParams(window.location.search).get('view');
-  if (query === null) {
-    return { position: DEFAULT_CAMERA_POSITION.clone(), target: DEFAULT_LOOK_AT.clone() };
-  }
+  if (query === null) return null;
 
   const parts = query.split(',');
   if (parts.length !== 6 || parts.some((part) => part.trim() === '')) {
@@ -36,105 +41,6 @@ function readView() {
   return { position, target };
 }
 
-function createPreviewControls(camera, element, initialTarget) {
-  const keys = new Set();
-  const target = initialTarget.clone();
-  const localTarget = target.clone().sub(camera.position);
-  const initialQuaternion = camera.quaternion.clone();
-  localTarget.applyQuaternion(initialQuaternion.clone().invert());
-
-  const initialEuler = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
-  let yaw = initialEuler.y;
-  let pitch = initialEuler.x;
-  let dragging = false;
-  let previousX = 0;
-  let previousY = 0;
-
-  const movement = new THREE.Vector3();
-  const forward = new THREE.Vector3();
-  const right = new THREE.Vector3();
-
-  function isMovementKey(code) {
-    return code === 'KeyW' || code === 'KeyA' || code === 'KeyS' || code === 'KeyD' ||
-      code === 'KeyQ' || code === 'KeyE' || code === 'ArrowUp' || code === 'ArrowDown' ||
-      code === 'ArrowLeft' || code === 'ArrowRight' || code === 'ShiftLeft' || code === 'ShiftRight';
-  }
-
-  function onKeyDown(event) {
-    if (isMovementKey(event.code)) keys.add(event.code);
-    if (typeof event.code === 'string' && event.code.startsWith('Arrow')) {
-      event.preventDefault();
-    }
-  }
-
-  function onKeyUp(event) {
-    keys.delete(event.code);
-  }
-
-  function onPointerDown(event) {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    dragging = true;
-    previousX = event.clientX;
-    previousY = event.clientY;
-    if (typeof element.setPointerCapture === 'function') {
-      element.setPointerCapture(event.pointerId);
-    }
-    event.preventDefault();
-  }
-
-  function onPointerMove(event) {
-    if (!dragging) return;
-    const deltaX = event.clientX - previousX;
-    const deltaY = event.clientY - previousY;
-    previousX = event.clientX;
-    previousY = event.clientY;
-    yaw -= deltaX * 0.002;
-    pitch = THREE.MathUtils.clamp(pitch - deltaY * 0.002, -Math.PI / 2 + 0.01, Math.PI / 2 - 0.01);
-  }
-
-  function onPointerUp(event) {
-    if (!dragging) return;
-    dragging = false;
-    if (typeof element.hasPointerCapture === 'function' &&
-        typeof element.releasePointerCapture === 'function' &&
-        element.hasPointerCapture(event.pointerId)) {
-      element.releasePointerCapture(event.pointerId);
-    }
-  }
-
-  function update(dt) {
-    forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
-    right.set(Math.cos(yaw), 0, -Math.sin(yaw));
-    movement.set(0, 0, 0);
-
-    if (keys.has('KeyW') || keys.has('ArrowUp')) movement.add(forward);
-    if (keys.has('KeyS') || keys.has('ArrowDown')) movement.sub(forward);
-    if (keys.has('KeyD') || keys.has('ArrowRight')) movement.add(right);
-    if (keys.has('KeyA') || keys.has('ArrowLeft')) movement.sub(right);
-    if (keys.has('KeyQ')) movement.y -= 1;
-    if (keys.has('KeyE')) movement.y += 1;
-
-    if (movement.lengthSq() > 0) {
-      const speed = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 40 : 20;
-      movement.normalize().multiplyScalar(speed * dt);
-      camera.position.add(movement);
-    }
-
-    camera.rotation.set(pitch, yaw, 0, 'YXZ');
-    target.copy(localTarget).applyQuaternion(camera.quaternion).add(camera.position);
-  }
-
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', () => keys.clear());
-  element.addEventListener('pointerdown', onPointerDown);
-  element.addEventListener('pointermove', onPointerMove);
-  element.addEventListener('pointerup', onPointerUp);
-  element.addEventListener('pointercancel', onPointerUp);
-
-  return { target, update };
-}
-
 function setLoading(message) {
   const element = document.getElementById('loading-message');
   if (element) element.textContent = message;
@@ -150,7 +56,8 @@ function makeGroundWet(city) {
   const materials = new Set();
   city.traverse((object) => {
     if (!object.isMesh) return;
-    const isPaving = object.name.startsWith('ground-paving');
+    const isPaving = object.name.startsWith('ground-paving') ||
+      object.name.startsWith('castle-paving');
     const isRoad = object.name.startsWith('roads-');
     if (!isPaving && !isRoad) return;
 
@@ -194,11 +101,15 @@ async function main() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, 1, 0.25, 9000);
   const view = readView();
-  camera.position.copy(view.position);
-  camera.lookAt(view.target);
+  if (view) {
+    camera.position.copy(view.position);
+    camera.lookAt(view.target);
+  } else {
+    camera.position.copy(DEFAULT_CAMERA_POSITION);
+    camera.lookAt(DEFAULT_LOOK_AT);
+  }
 
   window.__game = { renderer, scene, camera };
-  const preview = createPreviewControls(camera, canvas, view.target);
 
   function resize() {
     const width = Math.max(1, window.innerWidth);
@@ -227,6 +138,10 @@ async function main() {
   scene.add(city);
   makeGroundWet(city);
 
+  const castle = buildCastle();
+  scene.add(castle.group);
+  makeGroundWet(castle.group);
+
   setLoading('Preparing sky, river and light…');
   await waitForTwoFrames();
   const environment = createEnvironment(scene, renderer, cityData);
@@ -234,15 +149,57 @@ async function main() {
   const rain = createRain(scene);
   window.__game.rain = rain;
 
+  const saucer = createSaucer(castle.courtyard);
+  scene.add(saucer.group);
+  const alien = createAlien();
+  scene.add(alien.group);
+  alien.group.visible = false;
+
+  const world = createCollision(cityData, [
+    ...castle.solids,
+    ...saucer.solids,
+    ...cityWallPieces(cityData)
+  ]);
+
+  let game = null;
+  if (view === null) {
+    game = createGame({
+      camera,
+      scene,
+      element: canvas,
+      world,
+      castle,
+      saucer,
+      alien,
+      bounds: cityData.bounds,
+      groundAt
+    });
+    Object.assign(window.__game, {
+      world,
+      player: game.player,
+      alien,
+      castle,
+      saucer,
+      cameras: game.cameras,
+      game
+    });
+  } else {
+    Object.assign(window.__game, { world, alien, castle, saucer });
+  }
+
   const timer = new THREE.Timer();
+  let time = 0;
   let firstFrame = true;
   renderer.setAnimationLoop(() => {
     try {
       timer.update();
       const elapsed = timer.getDelta();
       const dt = Number.isFinite(elapsed) ? Math.min(Math.max(elapsed, 0), MAX_DELTA) : 0;
-      preview.update(dt);
-      environment.update(dt, preview.target);
+      time += dt;
+      castle.update(time);
+      if (game) game.update(dt);
+      else saucer.update(dt);
+      environment.update(dt, game ? game.focus : view.target);
       rain.update(dt, camera.position);
       renderer.render(scene, camera);
 

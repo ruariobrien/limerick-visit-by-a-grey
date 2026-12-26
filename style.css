@@ -23,7 +23,7 @@ body {
   position: fixed;
   top: 50%;
   left: 50%;
-  z-index: 2;
+  z-index: 5;
   box-sizing: border-box;
   width: min(32rem, calc(100% - 2rem));
   padding: 1.25rem 1.5rem;
@@ -75,6 +75,136 @@ body {
   font-size: 0.7rem;
   line-height: 1.2;
   pointer-events: none;
+}
+
+#title,
+#help,
+#height,
+#skip {
+  position: fixed;
+  z-index: 4;
+  box-sizing: border-box;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 0.5rem;
+  background: rgb(20 28 30 / 88%);
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 25%);
+}
+
+#title {
+  top: 50%;
+  left: 50%;
+  width: min(32rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow: auto;
+  padding: 1.25rem 1.5rem;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  pointer-events: none;
+}
+
+#title h1 {
+  margin: 0 0 0.5rem;
+  font-size: 2rem;
+  letter-spacing: 0.04em;
+}
+
+#title p {
+  margin: 0.65rem 0;
+  line-height: 1.45;
+}
+
+#title .title-keys {
+  color: #d5dedd;
+  font-size: 0.8rem;
+}
+
+#land-button {
+  margin: 0.35rem 0;
+  padding: 0.65rem 1rem;
+  border: 1px solid rgb(255 255 255 / 35%);
+  border-radius: 0.35rem;
+  background: #e8f3ed;
+  color: #17272a;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+#land-button:hover {
+  background: #fff;
+}
+
+#land-button:focus-visible {
+  outline: 3px solid #9de7c1;
+  outline-offset: 3px;
+}
+
+#help {
+  left: 1rem;
+  bottom: 1rem;
+  width: min(18rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow: auto;
+  padding: 0.75rem 1rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+#help p {
+  margin: 0;
+}
+
+#height {
+  top: 1rem;
+  left: 50%;
+  max-width: calc(100% - 2rem);
+  padding: 0.5rem 0.8rem;
+  transform: translateX(-50%);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+}
+
+#skip {
+  left: 50%;
+  bottom: 1rem;
+  padding: 0.5rem 0.8rem;
+  transform: translateX(-50%);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@media (max-width: 36rem), (max-height: 32rem) {
+  #title {
+    padding: 1rem;
+  }
+
+  #title h1 {
+    font-size: 1.5rem;
+  }
+
+  #help {
+    left: 0.5rem;
+    bottom: 0.5rem;
+    width: min(16rem, calc(100% - 1rem));
+    padding: 0.5rem 0.65rem;
+    font-size: 0.72rem;
+  }
+
+  #height {
+    top: 0.5rem;
+    font-size: 0.75rem;
+  }
+
+  #skip {
+    top: 4.5rem;
+    bottom: auto;
+    font-size: 0.75rem;
+  }
 }
 
 [hidden] {

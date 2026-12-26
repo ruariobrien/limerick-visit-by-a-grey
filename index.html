@@ -17,6 +17,26 @@
 <body>
   <canvas id="scene" aria-label="Limerick city view"></canvas>
 
+  <section id="title" class="panel title-panel" aria-labelledby="title-heading" hidden>
+    <h1 id="title-heading">Limerick</h1>
+    <p>A small grey visitor is about to land.</p>
+    <button id="land-button" type="button">Land in Limerick</button>
+    <p class="title-keys">WASD / arrows walk · Shift run · Mouse look · V view · M world · R gate · H help</p>
+  </section>
+
+  <section id="help" class="panel help-panel" aria-label="Controls" hidden>
+    <p><strong>Walk</strong> WASD / arrows<br>
+      <strong>Run</strong> Shift<br>
+      <strong>Look</strong> Mouse<br>
+      <strong>V</strong> first / third person<br>
+      <strong>M</strong> world view<br>
+      <strong>R</strong> castle gate<br>
+      <strong>H</strong> hide help</p>
+  </section>
+
+  <div id="height" class="panel height-panel" role="status" aria-live="polite" hidden></div>
+  <div id="skip" class="panel skip-panel" role="status" hidden>Space to skip</div>
+
   <div id="loading" role="status" aria-live="polite">
     <div class="loading-title">Limerick</div>
     <div id="loading-message">Loading the city…</div>
@@ -34,11 +54,9 @@
       var loading = document.getElementById('loading');
       var errorPanel = document.getElementById('error');
       var errorMessage = document.getElementById('error-message');
-      var failed = false;
       window.__limerickReady = false;
 
       function showError(error) {
-        failed = true;
         var message = error && error.message ? error.message : String(error || 'Unknown error');
         if (window.location.protocol === 'file:') {
           message += '\n\nRun “python3 -m http.server 8080” in this folder, then open “http://localhost:8080”.';
@@ -64,11 +82,6 @@
         showError('The game must be served over HTTP.');
       }
 
-      window.setTimeout(function () {
-        if (!window.__limerickReady && !failed) {
-          showError('The game did not finish loading. Serve this folder over HTTP and check the browser console.');
-        }
-      }, 20000);
     }());
   </script>
   <script type="module" src="./src/main.js"></script>
