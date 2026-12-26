@@ -132,6 +132,12 @@ async function main() {
     throw new Error('City data is not a valid city object.');
   }
 
+  setLoading('Loading site data…');
+  const sitesResponse = await fetch('./data/sites.json');
+  if (!sitesResponse.ok) throw new Error(`Site data could not be loaded (HTTP ${sitesResponse.status}).`);
+  const sites = await sitesResponse.json();
+  if (!Array.isArray(sites)) throw new Error('Site data is not a valid site list.');
+
   setLoading('Building the city…');
   await waitForTwoFrames();
   const city = buildCity(cityData);
@@ -171,6 +177,7 @@ async function main() {
       castle,
       saucer,
       alien,
+      sites,
       bounds: cityData.bounds,
       groundAt
     });

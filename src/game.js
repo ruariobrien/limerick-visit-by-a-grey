@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { createInput } from './input.js';
 import { createPlayer } from './player.js';
 import { createCameras } from './cameras.js';
+import { createSitePanel } from './site-panel.js';
+import { createDiscoveries, createVisit, pickSite } from './sites-logic.js';
 
 const MAX_DELTA = 0.1;
 const TITLE_RADIUS = 80;
@@ -31,7 +33,7 @@ function readStart(exit) {
   };
 }
 
-export function createGame({ camera, scene, element, world, castle, saucer, alien, bounds, groundAt }) {
+export function createGame({ camera, scene, element, world, castle, saucer, alien, sites, bounds, groundAt }) {
   const titlePanel = document.getElementById('title');
   const helpPanel = document.getElementById('help');
   const heightPanel = document.getElementById('height');
@@ -59,18 +61,69 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   let helpVisible = true;
   let titleAngle = 0;
 
-  function updatePanels() {
+  const sitePanel = createSitePanel(document.getElementById('site-panel'));
+  let storage = null;
+  try {
+    storage = window.localStorage;
+  } catch {
+    storage = null;
+  }
+  const discoveries = createDiscoveries(sites.map(site => site.id), storage);
+  const visit = createVisit();
+  let pendingNewId = null;
+
+  function updatePanels(immediate = false) {
     titlePanel.hidden = state !== 'title';
     skipPanel.hidden = state !== 'landing';
-    helpPanel.hidden = state !== 'playing' || !helpVisible;
+    const inWorld = state === 'playing' && cameras.mode === 'world';
+    const cardVisible = state === 'playing' && !inWorld && visit.open && visit.site !== null;
+    const hintVisible = state === 'playing' && !inWorld && !visit.open && visit.site !== null;
+    const narrow = window.innerWidth <= 44 * 16;
+    helpPanel.hidden = state !== 'playing' || !helpVisible ||
+      (narrow && (cardVisible || hintVisible));
 
-    const showHeight = state === 'playing' && cameras.mode === 'world';
+    const showHeight = inWorld;
     heightPanel.hidden = !showHeight;
     if (showHeight) {
       const text = `Height ${Math.round(cameras.height)} m · E up · Q down · M back to the alien`;
       if (heightPanel.textContent !== text) heightPanel.textContent = text;
     }
+
+    if (cardVisible) {
+      const isNew = pendingNewId === visit.site.id;
+      sitePanel.show(visit.site, { isNew, count: discoveries.count, total: discoveries.total });
+      if (isNew) pendingNewId = null;
+    } else {
+      sitePanel.hide(immediate || state !== 'playing' || inWorld);
+    }
+    sitePanel.showHint(hintVisible ? visit.site : null);
   }
+
+  function updateVisit() {
+    const previousId = visit.site === null ? null : visit.site.id;
+    const position = alien.group.position;
+    const next = pickSite(sites, position.x, position.z, previousId);
+    const nextId = next === null ? null : next.id;
+    visit.update(next);
+    if (nextId === previousId) return;
+    if (pendingNewId !== null && pendingNewId !== nextId) pendingNewId = null;
+    if (next !== null && discoveries.add(next.id)) pendingNewId = next.id;
+  }
+
+  function closeVisit() {
+    if (state !== 'playing' || visit.site === null) return;
+    visit.close();
+    pendingNewId = null;
+    updatePanels(cameras.mode === 'world');
+  }
+
+  function openVisit() {
+    if (state !== 'playing' || cameras.mode === 'world' || visit.site === null) return;
+    visit.reopen();
+    updatePanels();
+  }
+
+  sitePanel.onClose(closeVisit);
 
   function updateTitleCamera() {
     camera.position.set(
@@ -93,7 +146,7 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
     camera.position.set(-24, 1.8, -21);
     landingLook.copy(courtyardTarget);
     camera.lookAt(landingLook);
-    updatePanels();
+    updatePanels(true);
   }
 
   function showPlayer(x, z, yaw, glide) {
@@ -108,7 +161,8 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
     alien.group.rotation.y = player.bodyYaw;
     if (glide) cameras.blendFrom(1);
     input.capture(true);
-    updatePanels();
+    updateVisit();
+    updatePanels(true);
   }
 
   function finishLanding() {
@@ -138,12 +192,16 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
     if (state === 'landing') skipLanding();
   });
   input.onPress('KeyV', () => {
-    if (state === 'playing') cameras.toggleView();
+    if (state === 'playing') {
+      cameras.toggleView();
+      updatePanels();
+    }
   });
   input.onPress('KeyM', () => {
     if (state === 'playing') {
       input.releaseKeys();
       cameras.toggleWorld(player);
+      updatePanels(true);
     }
   });
   input.onPress('KeyH', () => {
@@ -152,10 +210,15 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
       updatePanels();
     }
   });
+  input.onPress('KeyX', closeVisit);
+  input.onPress('KeyE', openVisit);
   input.onPress('KeyR', () => {
     if (state === 'playing') {
       player.teleport(castle.gate.x, castle.gate.z - 3, Math.PI);
+      alien.group.position.copy(player.position);
       if (cameras.mode === 'world') cameras.toggleWorld(player);
+      updateVisit();
+      updatePanels(true);
     }
   });
 
@@ -175,7 +238,7 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
     showPlayer(start.x, start.z, start.yaw, false);
   } else {
     updateTitleCamera();
-    updatePanels();
+    updatePanels(true);
   }
 
   function update(dt) {
@@ -192,6 +255,7 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
       player.update(step);
       alien.group.position.copy(player.position);
       alien.group.rotation.y = player.bodyYaw;
+      updateVisit();
       alien.update(step, player.speed);
       alien.setHeadVisible(!cameras.headHidden);
       cameras.update(step, player, alien.eyeHeight);
