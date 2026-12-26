@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Limerick Explorer</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="Limerick city view"></canvas>
+
+  <div id="loading" role="status" aria-live="polite">
+    <div class="loading-title">Limerick</div>
+    <div id="loading-message">Loading the city…</div>
+  </div>
+
+  <div id="error" role="alert" hidden>
+    <h1>Unable to load Limerick</h1>
+    <p id="error-message"></p>
+  </div>
+
+  <div id="credit">© OpenStreetMap contributors</div>
+
+  <script>
+    (function () {
+      var loading = document.getElementById('loading');
+      var errorPanel = document.getElementById('error');
+      var errorMessage = document.getElementById('error-message');
+      var failed = false;
+      window.__limerickReady = false;
+
+      function showError(error) {
+        failed = true;
+        var message = error && error.message ? error.message : String(error || 'Unknown error');
+        if (window.location.protocol === 'file:') {
+          message += '\n\nRun “python3 -m http.server 8080” in this folder, then open “http://localhost:8080”.';
+        }
+        if (loading) loading.hidden = true;
+        if (errorMessage) errorMessage.textContent = message;
+        if (errorPanel) errorPanel.hidden = false;
+      }
+
+      window.__limerickShowError = showError;
+      window.addEventListener('error', function (event) {
+        if (event.target && event.target.tagName === 'SCRIPT') {
+          showError('The game module could not be loaded. Serve this folder over HTTP and try again.');
+        } else if (event.message) {
+          showError(event.message);
+        }
+      }, true);
+      window.addEventListener('unhandledrejection', function (event) {
+        showError(event.reason);
+      });
+
+      if (window.location.protocol === 'file:') {
+        showError('The game must be served over HTTP.');
+      }
+
+      window.setTimeout(function () {
+        if (!window.__limerickReady && !failed) {
+          showError('The game did not finish loading. Serve this folder over HTTP and check the browser console.');
+        }
+      }, 20000);
+    }());
+  </script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
