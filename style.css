@@ -80,7 +80,8 @@ body {
 #title,
 #help,
 #height,
-#skip {
+#skip,
+#compass {
   position: fixed;
   z-index: 4;
   box-sizing: border-box;
@@ -168,6 +169,65 @@ body {
   pointer-events: none;
 }
 
+#compass {
+  top: 1rem;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  padding: 0.35rem 0.65rem;
+  transform: translateX(-50%);
+  font-size: 1rem;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.compass-direction,
+.compass-arrow,
+.compass-distance {
+  flex: none;
+}
+
+.compass-direction,
+.compass-arrow {
+  color: #9de7c1;
+}
+
+.compass-direction {
+  font-weight: 650;
+}
+
+.compass-arrow {
+  display: inline-block;
+  font-size: 1.35rem;
+  font-weight: bold;
+  transform-origin: 50% 50%;
+  transition: none;
+}
+
+.compass-target {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.compass-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compass-distance {
+  white-space: nowrap;
+}
+
 #skip {
   left: 50%;
   bottom: 1rem;
@@ -198,6 +258,13 @@ body {
   #height {
     top: 0.5rem;
     font-size: 0.75rem;
+  }
+
+  #compass {
+    top: 0.5rem;
+    max-width: calc(100% - 1rem);
+    padding: 0.3rem 0.5rem;
+    font-size: 0.85rem;
   }
 
   #skip {

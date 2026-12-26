@@ -124,7 +124,7 @@ export function createSitePanel(element) {
     hintId = id;
     hint.hidden = !site;
     hint.setAttribute('aria-hidden', site ? 'false' : 'true');
-    setText(hint, site ? `E  ${site.name}` : '');
+    setText(hint, site ? `E · ${site.name}` : '');
   }
 
   function onClose(handler) {

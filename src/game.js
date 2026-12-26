@@ -3,6 +3,8 @@ import { createInput } from './input.js';
 import { createPlayer } from './player.js';
 import { createCameras } from './cameras.js';
 import { createSitePanel } from './site-panel.js';
+import { createCompass } from './compass.js';
+import { createSiteMarkers } from './site-markers.js';
 import { createDiscoveries, createVisit, pickSite } from './sites-logic.js';
 
 const MAX_DELTA = 0.1;
@@ -71,8 +73,27 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   const discoveries = createDiscoveries(sites.map(site => site.id), storage);
   const visit = createVisit();
   let pendingNewId = null;
+  const compassElement = document.getElementById('compass');
+  const compass = createCompass(compassElement, sites, discoveries);
+  const markerSites = sites.map(site => site.id === 'castle'
+    ? { ...site, x: castle.gate.x, z: castle.gate.z, diamondHeight: 14 }
+    : site);
+  const markers = createSiteMarkers(markerSites, groundAt);
+  markers.group.visible = false;
+  scene.add(markers.group);
 
-  function updatePanels(immediate = false) {
+  function updateGuidance(dt) {
+    const playing = state === 'playing';
+    const inWorld = playing && cameras.mode === 'world';
+    if (playing) {
+      compass.update(player, inWorld);
+      markers.update(dt, alien.group.position, discoveries.has, inWorld);
+    }
+    compassElement.hidden = !playing || inWorld;
+    markers.group.visible = playing;
+  }
+
+  function updatePanels(immediate = false, dt = 0) {
     titlePanel.hidden = state !== 'title';
     skipPanel.hidden = state !== 'landing';
     const inWorld = state === 'playing' && cameras.mode === 'world';
@@ -97,6 +118,7 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
       sitePanel.hide(immediate || state !== 'playing' || inWorld);
     }
     sitePanel.showHint(hintVisible ? visit.site : null);
+    updateGuidance(dt);
   }
 
   function updateVisit() {
@@ -263,7 +285,7 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
       focus.copy(cameras.focus);
     }
 
-    updatePanels();
+    updatePanels(false, step);
   }
 
   return {
