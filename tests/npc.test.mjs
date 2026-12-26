@@ -288,13 +288,21 @@ test('talk ends early when the speaker leaves the list or moves away', () => {
 
   const farTalk = createTalk(talkLines(), seeded());
   farTalk.update(0, [person('a')], 0, 0, null);
-  farTalk.update(0, [person('a', 9.1)], 0, 0, null);
+  farTalk.update(0, [person('a', 12.1)], 0, 0, null);
   eq(farTalk.speaker, null);
 
   const edgeTalk = createTalk(talkLines(), seeded());
   edgeTalk.update(0, [person('a')], 0, 0, null);
-  edgeTalk.update(0, [person('a', 9)], 0, 0, null);
+  edgeTalk.update(0, [person('a', 12)], 0, 0, null);
   eq(edgeTalk.speaker, 'a');
+});
+
+test('automatic talk reaches 7 m while ask stays within 4.5 m', () => {
+  const talk = createTalk(talkLines(), seeded());
+  talk.update(0, [person('a', 6)], 0, 0, null);
+  eq(talk.speaker, 'a');
+  eq(talk.ask([person('a', 6)], 0, 0, null), false);
+  eq(talk.speaker, 'a');
 });
 
 test('site lines are used half of the time and otherwise greetings are used', () => {

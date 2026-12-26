@@ -377,12 +377,12 @@ export function createTalk(lines, random) {
     return people.find(person => person.id === id) || null;
   }
 
-  function nearest(people, x, z, eligible) {
+  function nearest(people, x, z, eligible, range) {
     let best = null;
     let bestDistance = Infinity;
     for (const person of people) {
       const distance = Math.hypot(person.x - x, person.z - z);
-      if (distance > 4.5 || (eligible && !eligible(person))) continue;
+      if (distance > range || (eligible && !eligible(person))) continue;
       if (distance < bestDistance) {
         best = person;
         bestDistance = distance;
@@ -420,7 +420,7 @@ export function createTalk(lines, random) {
   function startAutomatic(people, x, z, siteId) {
     if (speaker !== null || now - lastEnded < 1.5) return false;
     const person = nearest(people, x, z, candidate =>
-      now - (lastTalked.get(candidate.id) ?? -Infinity) >= 25);
+      now - (lastTalked.get(candidate.id) ?? -Infinity) >= 25, 7);
     return person ? begin(person, automaticLine(siteId)) : false;
   }
 
@@ -430,7 +430,7 @@ export function createTalk(lines, random) {
     const startedAtStart = startAutomatic(people, x, z, siteId);
     if (speaker !== null) {
       const person = personById(people, speaker);
-      if (!person || Math.hypot(person.x - x, person.z - z) > 9) finish(now);
+      if (!person || Math.hypot(person.x - x, person.z - z) > 12) finish(now);
       else if (remaining <= dt) finish(now + remaining);
       else remaining -= dt;
     }
@@ -439,7 +439,7 @@ export function createTalk(lines, random) {
   }
 
   function ask(people, x, z, siteId) {
-    const person = nearest(people, x, z, null);
+    const person = nearest(people, x, z, null, 4.5);
     if (!person) return false;
     const line = takeLine(chat, random);
     if (line === null) return false;

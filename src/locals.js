@@ -4,7 +4,7 @@ import { randomLook, createPerson } from './person.js';
 import { wrapAngle } from './motion.js';
 import { createSpeechBubble } from './speech-bubble.js';
 
-const COUNT = 24, RADIUS = 0.3, MAX_STEP = 0.1;
+const COUNT = 30, RADIUS = 0.3, MAX_STEP = 0.1;
 const GESTURES = ['startle', 'wave', 'scratch'];
 
 function turnToward(current, target, amount) {
@@ -84,7 +84,7 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
       viewFrustum.setFromProjectionMatrix(viewMatrix);
     }
     for (let attempt = 0; attempt < 5; attempt++) {
-      const walk = streets.near(currentX, currentZ, 30, 110, random);
+      const walk = streets.near(currentX, currentZ, allowVisible ? 12 : 25, 80, random);
       if (walk === null) return false;
       placeOn(streets, walk, candidate);
       const distance = Math.hypot(candidate.x - currentX, candidate.z - currentZ);
@@ -100,10 +100,19 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
         }
       }
       if (!clear) continue;
-      if (!allowVisible && distance <= 75) {
+      if (!allowVisible && distance <= 60) {
         viewSphere.center.set(candidate.x, groundY + person.headHeight * 0.5, candidate.z);
         viewSphere.radius = person.headHeight * 0.5 + 0.75;
         if (viewFrustum.intersectsSphere(viewSphere)) continue;
+      }
+      const towardX = currentX - candidate.x;
+      const towardZ = currentZ - candidate.z;
+      const walkingX = -Math.sin(candidate.yaw);
+      const walkingZ = -Math.cos(candidate.yaw);
+      if (towardX * walkingX + towardZ * walkingZ <= 0 && random() < 0.8) {
+        walk.direction *= -1;
+        walk.side *= -1;
+        placeOn(streets, walk, candidate);
       }
       person.walk = walk;
       person.x = candidate.x;
@@ -127,7 +136,7 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
   function markFarPeople() {
     for (let i = 0; i < people.length; i++) {
       const person = people[i];
-      if (person.placed && Math.hypot(person.x - currentX, person.z - currentZ) > 130) unplace(person);
+      if (person.placed && Math.hypot(person.x - currentX, person.z - currentZ) > 95) unplace(person);
     }
   }
 
