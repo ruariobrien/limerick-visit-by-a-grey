@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildCity } from './city.js';
 import { createEnvironment } from './environment.js';
+import { createRain } from './rain.js';
 
 const DEFAULT_CAMERA_POSITION = new THREE.Vector3(-8, 30, -120);
 const DEFAULT_LOOK_AT = new THREE.Vector3(0, 0, 0);
@@ -145,6 +146,25 @@ function waitForTwoFrames() {
   });
 }
 
+function makeGroundWet(city) {
+  const materials = new Set();
+  city.traverse((object) => {
+    if (!object.isMesh) return;
+    const isPaving = object.name.startsWith('ground-paving');
+    const isRoad = object.name.startsWith('roads-');
+    if (!isPaving && !isRoad) return;
+
+    const objectMaterials = Array.isArray(object.material) ? object.material : [object.material];
+    for (const material of objectMaterials) {
+      if (!material || materials.has(material)) continue;
+      materials.add(material);
+      material.color.multiplyScalar(0.72);
+      material.roughness = 0.55;
+      material.envMapIntensity = 1.3;
+    }
+  });
+}
+
 function reportError(error) {
   if (typeof window.__limerickShowError === 'function') {
     window.__limerickShowError(error);
@@ -166,7 +186,7 @@ async function main() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.6;
+  renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
   // PCFShadowMap is the supported soft-shadow path in this Three.js build.
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -205,11 +225,14 @@ async function main() {
   await waitForTwoFrames();
   const city = buildCity(cityData);
   scene.add(city);
+  makeGroundWet(city);
 
   setLoading('Preparing sky, river and light…');
   await waitForTwoFrames();
   const environment = createEnvironment(scene, renderer, cityData);
   window.__game.environment = environment;
+  const rain = createRain(scene);
+  window.__game.rain = rain;
 
   const timer = new THREE.Timer();
   let firstFrame = true;
@@ -220,6 +243,7 @@ async function main() {
       const dt = Number.isFinite(elapsed) ? Math.min(Math.max(elapsed, 0), MAX_DELTA) : 0;
       preview.update(dt);
       environment.update(dt, preview.target);
+      rain.update(dt, camera.position);
       renderer.render(scene, camera);
 
       if (firstFrame) {

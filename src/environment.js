@@ -1,12 +1,10 @@
 import * as THREE from 'three';
-import { Sky } from 'three/addons/objects/Sky.js';
 import { Water } from 'three/addons/objects/Water.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const SUN_ELEVATION = THREE.MathUtils.degToRad(24);
 const SUN_HORIZONTAL = Math.cos(SUN_ELEVATION) / Math.SQRT2;
 
-const SKY_SCALE = 10000;
 const WATER_LEVEL = -3.2;
 const WATER_TEXTURE_SIZE = 512;
 const SHADOW_CAMERA_SIZE = 180;
@@ -14,6 +12,13 @@ const SHADOW_MAP_SIZE = 4096;
 const SHADOW_DISTANCE = 180;
 const AREA_EPSILON = 1e-8;
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
+const FLOW_DIRECTION = Object.freeze({ x: -0.55, z: 0.83 });
+const FLOW_SPEEDS = Object.freeze({
+  noise: 2.4,
+  chop: 3.0,
+  chopDetail: 2.2,
+  streak: 2.6
+});
 
 function cleanRing(ring) {
   if (!Array.isArray(ring) || ring.length < 3) return [];
@@ -136,14 +141,32 @@ function createWaterNormalTexture() {
   const data = new Uint8Array(size * size * 4);
   const tau = Math.PI * 2;
   const waves = [
-    { x: 5, z: 3, amplitude: 0.012, phase: 0.3 },
-    { x: -9, z: 7, amplitude: 0.008, phase: 1.9 },
-    { x: 17, z: -6, amplitude: 0.005, phase: 4.2 },
-    { x: 11, z: 23, amplitude: 0.004, phase: 2.7 },
-    { x: -31, z: 14, amplitude: 0.003, phase: 5.1 },
-    { x: 38, z: 27, amplitude: 0.0022, phase: 0.9 },
-    { x: -22, z: -47, amplitude: 0.0018, phase: 3.4 },
-    { x: 59, z: -18, amplitude: 0.0014, phase: 2.2 }
+    { x: 1, z: 5, amplitude: 0.00914, phase: 0.65 },
+    { x: -1, z: 5, amplitude: 0.00812, phase: 0.97 },
+    { x: 3, z: 5, amplitude: 0.00721, phase: 2.52 },
+    { x: -7, z: 0, amplitude: 0.00640, phase: 5.03 },
+    { x: -7, z: 3, amplitude: 0.00569, phase: 1.39 },
+    { x: -5, z: 7, amplitude: 0.00505, phase: 1.74 },
+    { x: 3, z: 9, amplitude: 0.00449, phase: 0.67 },
+    { x: 2, z: 11, amplitude: 0.00398, phase: 5.82 },
+    { x: -12, z: 3, amplitude: 0.00354, phase: 5.07 },
+    { x: -13, z: 4, amplitude: 0.00314, phase: 1.21 },
+    { x: 0, z: 15, amplitude: 0.00279, phase: 3.94 },
+    { x: -15, z: 8, amplitude: 0.00248, phase: 5.37 },
+    { x: -19, z: 2, amplitude: 0.00220, phase: 0.54 },
+    { x: -14, z: 15, amplitude: 0.00195, phase: 4.22 },
+    { x: -11, z: 20, amplitude: 0.00174, phase: 1.12 },
+    { x: -11, z: 24, amplitude: 0.00154, phase: 0.56 },
+    { x: -29, z: 0, amplitude: 0.00137, phase: 5.44 },
+    { x: -18, z: 27, amplitude: 0.00122, phase: 1.89 },
+    { x: -36, z: 2, amplitude: 0.00108, phase: 3.59 },
+    { x: -40, z: 5, amplitude: 0.00096, phase: 5.33 },
+    { x: -22, z: 39, amplitude: 0.00085, phase: 2.60 },
+    { x: -34, z: 37, amplitude: 0.00076, phase: 2.71 },
+    { x: 20, z: 53, amplitude: 0.00067, phase: 1.92 },
+    { x: -60, z: 19, amplitude: 0.00060, phase: 0.27 },
+    { x: 42, z: 56, amplitude: 0.00053, phase: 3.93 },
+    { x: 5, z: 78, amplitude: 0.00047, phase: 3.36 }
   ];
 
   for (let y = 0; y < size; y++) {
@@ -188,29 +211,35 @@ function createWaterNormalTexture() {
   return texture;
 }
 
-function createSky(sunDirection) {
-  const sky = new Sky();
+function createSky() {
+  const material = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      time: { value: 0 },
+      horizon: { value: new THREE.Color(0xa7afb3) },
+      zenith: { value: new THREE.Color(0x59636b) },
+      dark: { value: new THREE.Color(0x3f484f) }
+    },
+    vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec3 vDir; uniform float time; uniform vec3 horizon, zenith, dark;
+      float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
+      float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int k = 0; k < 5; k++) { v += a * noise(p); p = p * 2.03 + 17.1; a *= 0.5; } return v; }
+      void main(){ vec3 d = normalize(vDir); float up = max(d.y, 0.0); vec2 p = d.xz / (up + 0.16) * 1.1 + vec2(time * 0.012, -time * 0.005);
+        float c = fbm(p + 0.6 * fbm(p * 1.7)); vec3 col = mix(horizon, zenith, smoothstep(0.0, 0.55, up)); float w = smoothstep(0.02, 0.22, up);
+        col = mix(col, dark, w * smoothstep(0.42, 0.78, c) * 0.75); col = mix(col, horizon * 1.12, w * smoothstep(0.46, 0.22, c) * 0.6);
+        gl_FragColor = vec4(col, 1.0); #include <tonemapping_fragment>\n#include <colorspace_fragment>\n }`.replace(' #include <tone', '\n#include <tone') });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(4000, 48, 24), material);
   sky.name = 'sky';
-  sky.scale.setScalar(SKY_SCALE);
   sky.frustumCulled = false;
-
-  const uniforms = sky.material.uniforms;
-  uniforms.rayleigh.value = 1.6;
-  uniforms.mieCoefficient.value = 0.004;
-  uniforms.mieDirectionalG.value = 0.8;
-  uniforms.sunPosition.value.copy(sunDirection);
-  uniforms.cloudCoverage.value = 0.38;
-  uniforms.cloudDensity.value = 0.5;
-  uniforms.cloudElevation.value = 0.5;
-  uniforms.cloudScale.value = 0.00025;
-  uniforms.cloudSpeed.value = 0.00004;
-  uniforms.time.value = 0;
-  uniforms.showSunDisc.value = 1;
+  sky.renderOrder = -1;
   return sky;
 }
 
 function createSun() {
-  const sun = new THREE.DirectionalLight(0xffc27a, 5.2);
+  const sun = new THREE.DirectionalLight(0xe6ebf0, 1.1);
   sun.name = 'sun';
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
@@ -239,14 +268,30 @@ function createWater(city, sunDirection) {
     textureHeight: WATER_TEXTURE_SIZE,
     waterNormals: createWaterNormalTexture(),
     sunDirection: sunDirection.clone(),
-    sunColor: 0xffe0b0,
-    waterColor: 0x173b36,
-    distortionScale: 1.6,
+    sunColor: 0x39404a,
+    waterColor: 0x141a14,
+    distortionScale: 4.2,
     fog: true,
     side: THREE.FrontSide
   });
   water.name = 'river';
-  water.material.uniforms.size.value = 3;
+  water.material.uniforms.size.value = 4;
+
+  let f = water.material.fragmentShader;
+  const must = (a, b) => {
+    if (!f.includes(a)) throw new Error('Water shader changed: ' + a);
+    f = f.replace(a, b);
+  };
+  const flow = `vec2( ${FLOW_DIRECTION.x.toFixed(2)}, ${FLOW_DIRECTION.z.toFixed(2)} )`;
+  must(
+    'getNoise( worldPosition.xz * size )',
+    `getNoise( ( worldPosition.xz - ${flow} * time * ${FLOW_SPEEDS.noise.toFixed(1)} ) * size )`
+  );
+  must('vec3 outgoingLight = albedo;', `float chop = texture2D( normalSampler, ( worldPosition.xz - ${flow} * time * ${FLOW_SPEEDS.chop.toFixed(1)} ) / 31.0 ).x * texture2D( normalSampler, ( worldPosition.xz - ${flow} * time * ${FLOW_SPEEDS.chopDetail.toFixed(1)} ) / 13.7 ).y;
+    float streak = texture2D( normalSampler, ( worldPosition.xz - ${flow} * time * ${FLOW_SPEEDS.streak.toFixed(1)} ) / 173.0 ).x;
+    float foam = smoothstep( 0.40, 0.56, chop ) * smoothstep( 0.52, 0.72, streak ) * ( 1.0 - smoothstep( 60.0, 700.0, length( cameraPosition - worldPosition.xyz ) ) );
+    vec3 outgoingLight = albedo * vec3( 0.50, 0.50, 0.46 ) + foam * vec3( 0.30, 0.31, 0.30 );`);
+  water.material.fragmentShader = f;
   // The mesh rotation, rather than baked vertices, puts the XY water plane at y=-3.2.
   water.rotation.x = -Math.PI / 2;
   water.position.y = WATER_LEVEL;
@@ -266,31 +311,28 @@ export function createEnvironment(scene, renderer, city) {
   const shadowTexelSize = SHADOW_CAMERA_SIZE / SHADOW_MAP_SIZE;
   const desiredLightPosition = new THREE.Vector3();
 
-  const sky = createSky(sunDirection);
+  const sky = createSky();
   const lightingScene = new THREE.Scene();
   lightingScene.add(sky);
 
   const pmremGenerator = new THREE.PMREMGenerator(renderer);
-  const skyUniforms = sky.material.uniforms;
   let lightingTarget;
-  skyUniforms.showSunDisc.value = 0;
   try {
-    // The sky box is 10000 units wide, so the default far plane is too short.
+    // The sky sphere is 8000 units wide, so the default far plane is too short.
     lightingTarget = pmremGenerator.fromScene(lightingScene, 0, 0.1, 20000);
   } finally {
-    skyUniforms.showSunDisc.value = 1;
     lightingScene.remove(sky);
     pmremGenerator.dispose();
   }
 
   if (!lightingTarget) throw new Error('The sky lighting could not be created.');
   scene.environment = lightingTarget.texture;
-  scene.environmentIntensity = 0.36;
-  scene.fog = new THREE.Fog(0xb9c3cc, 300, 2400);
+  scene.environmentIntensity = 1.15;
+  scene.fog = new THREE.Fog(0xa7afb3, 60, 1500);
 
   const sun = createSun();
   sun.target.name = 'sun-target';
-  const hemisphere = new THREE.HemisphereLight(0xb9d7ff, 0x6b5540, 0.4);
+  const hemisphere = new THREE.HemisphereLight(0xc4ced6, 0x5a564e, 1.5);
   hemisphere.name = 'sky-fill';
   const water = createWater(city, sunDirection);
 
@@ -336,6 +378,7 @@ export function createEnvironment(scene, renderer, city) {
     if (focus && Number.isFinite(focus.x) && Number.isFinite(focus.y) && Number.isFinite(focus.z)) {
       environment.focus.copy(focus);
     }
+    environment.sky.position.copy(environment.focus);
     placeSun();
   }
 
