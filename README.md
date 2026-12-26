@@ -30,7 +30,7 @@ Opening `index.html` by double-click does not work, because the browser then may
 
 ## In the pub
 
-The Curragower stands on Clancy's Strand, across the river from the castle. Walk to its red door and press Enter.
+The Curragower stands on Clancy's Strand at the corner of Reidy Park, between Thomond Bridge and Sarsfield Bridge, across the river from the castle. Walk to its red door and press Enter.
 
 | Action | Key |
 | --- | --- |

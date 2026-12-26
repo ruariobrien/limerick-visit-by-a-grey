@@ -1,11 +1,12 @@
 // The Curragower: where it stands, what the tab holds and what the session plays.
 // Nothing here needs a browser, so the tests can run it.
 
-// The pub takes the place of two houses of the terrace on Clancy's Strand.
+// The pub is the building OpenStreetMap calls The Curragower, at the corner of
+// Clancy's Strand and Reidy Park. It stands end-on to the river.
 // Local x runs along the front, local z points out of the door towards the river.
-export const PUB = { x: -164.45, z: 88.05, angle: 1.9102 };
-export const PUB_SKIP = [893304306, 893304307];
-export const FRONT = 10.5, DEPTH = 7.88;
+export const PUB = { x: -157.6, z: 122.45, angle: 2.1512 };
+export const PUB_SKIP = [597489937];
+export const FRONT = 7.3, DEPTH = 20.2;
 export const DOOR = { x: 0, z: 1.3 };
 export const DOOR_RANGE = 2.4;
 export const HEAR_RANGE = 55;
@@ -24,8 +25,8 @@ function ring(x0, x1, z0, z1) {
   };
 }
 
-// The two fenced halves of the terrace; the path to the door runs between them.
-export const PUB_SOLIDS = [ring(-5.1, -1.3, 0.35, 3.1), ring(1.3, 5.1, 0.35, 3.1)];
+// The fenced terrace, on the side away from the lane; the door is beside it.
+export const PUB_SOLIDS = [ring(-3.65, -1.3, 0.35, 3.1)];
 
 export function doorPoint() {
   return toWorld(DOOR.x, DOOR.z);

@@ -111,6 +111,8 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   locals = createLocals({ scene, camera, world, roads, lines, groundAt });
 
   const music = createPubMusic();
+  // Browsers only let sound start from a key press or a click.
+  for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => music.unlock());
   const pub = createPub({ scene, camera, groundAt, data: pubData, music });
   const pubHint = document.getElementById('pub-hint');
   const fade = document.getElementById('fade');

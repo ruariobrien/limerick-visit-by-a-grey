@@ -122,41 +122,48 @@ function buildOutside() {
   const warm = glow(0xffc27a, 1.5);
   const dim = glow(0xc79a62, 0.5);
   const half = FRONT / 2;
-  const eave = 6.3, ridge = 8.3;
+  const eave = 6.0, ridge = 8.4;
 
   const body = box(group, render, FRONT, eave, DEPTH, 0, eave / 2, -DEPTH / 2);
   body.castShadow = body.receiveShadow = true;
-  // A dark plinth along the foot of the wall.
+  // A dark plinth along the foot of the walls.
   box(group, dark, FRONT, 0.5, 0.06, 0, 0.25, 0.03);
+  for (const side of [-1, 1]) box(group, dark, 0.06, 0.5, DEPTH, side * (half + 0.03), 0.25, -DEPTH / 2);
 
-  // The roof, ridge along the front.
+  // The roof runs back from the river, so the front is a gable.
   const roof = new THREE.BufferGeometry();
-  const a = [-half, eave, 0.25], b = [half, eave, 0.25];
-  const c = [-half, eave, -DEPTH - 0.1], d = [half, eave, -DEPTH - 0.1];
-  const e = [-half, ridge, -DEPTH / 2], f = [half, ridge, -DEPTH / 2];
+  const over = 0.2;
+  const a = [-half - over, eave, over], b = [half + over, eave, over];
+  const c = [-half - over, eave, -DEPTH - over], d = [half + over, eave, -DEPTH - over];
+  const e = [0, ridge, over], f = [0, ridge, -DEPTH - over];
   roof.setAttribute('position', new THREE.Float32BufferAttribute([
-    ...a, ...b, ...f, ...a, ...f, ...e,
-    ...d, ...c, ...e, ...d, ...e, ...f,
-    ...c, ...a, ...e, ...b, ...d, ...f
+    ...a, ...e, ...f, ...a, ...f, ...c,
+    ...b, ...d, ...f, ...b, ...f, ...e
   ], 3));
   roof.computeVertexNormals();
   const roofMesh = new THREE.Mesh(roof, slate);
   roofMesh.castShadow = true;
   group.add(roofMesh);
-  for (const x of [-half + 0.5, half - 0.5]) {
-    box(group, render, 0.8, 1.6, 0.6, x, ridge + 0.1, -DEPTH / 2).castShadow = true;
-    tube(group, standard(0x9a5a3c), 0.11, 0.13, 0.35, x, ridge + 1.05, -DEPTH / 2, 8);
+  const gable = new THREE.BufferGeometry();
+  gable.setAttribute('position', new THREE.Float32BufferAttribute([
+    -half, eave, 0, half, eave, 0, 0, ridge - 0.08, 0,
+    half, eave, -DEPTH, -half, eave, -DEPTH, 0, ridge - 0.08, -DEPTH
+  ], 3));
+  gable.computeVertexNormals();
+  group.add(new THREE.Mesh(gable, render));
+  for (const z of [-3, -DEPTH + 3]) {
+    box(group, render, 0.7, 1.5, 0.9, 0, ridge + 0.3, z).castShadow = true;
+    tube(group, standard(0x9a5a3c), 0.11, 0.13, 0.35, 0, ridge + 1.2, z, 8);
   }
 
-  // The pub front: a dark fascia with the name in gold, a red door and two big windows.
+  // The pub front: a dark fascia with the name in gold, a red door and two windows.
   box(group, dark, FRONT, 0.78, 0.16, 0, 3.02, 0.08);
   box(group, dark, FRONT + 0.1, 0.1, 0.3, 0, 3.44, 0.12);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 0.66),
-    new THREE.MeshStandardMaterial({ map: signTexture(), roughness: 0.55, emissive: 0xffffff,
-      emissiveMap: null, emissiveIntensity: 0 }));
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 0.6),
+    new THREE.MeshStandardMaterial({ map: signTexture(), roughness: 0.55 }));
   sign.position.set(0, 3.02, 0.17);
   group.add(sign);
-  for (const x of [-half + 0.2, -0.95, 0.95, half - 0.2]) box(group, dark, 0.24, 2.65, 0.1, x, 1.33, 0.05);
+  for (const x of [-half + 0.14, -0.95, 0.95, half - 0.14]) box(group, dark, 0.22, 2.65, 0.1, x, 1.33, 0.05);
 
   const door = standard(0x7c1f1c, 0.5);
   box(group, dark, 1.4, 2.5, 0.1, 0, 1.25, 0.04);
@@ -167,50 +174,60 @@ function buildOutside() {
   box(group, standard(0x8a8a84, 0.9), 1.5, 0.12, 0.5, 0, 0.06, 0.3);
 
   for (const side of [-1, 1]) {
-    litWindow(group, dark, warm, 2.7, 1.5, side * 3.0, 1.75, 0.02, 3, 2);
+    litWindow(group, dark, warm, 1.75, 1.5, side * 2.2, 1.75, 0.02, 2, 2);
     // A lantern beside the door.
     box(group, dark, 0.05, 0.05, 0.3, side * 0.95, 2.45, 0.2);
     box(group, warm, 0.16, 0.24, 0.16, side * 0.95, 2.3, 0.34);
     box(group, dark, 0.2, 0.04, 0.2, side * 0.95, 2.44, 0.34);
   }
-  for (const x of [-3.4, 0, 3.4]) litWindow(group, standard(0xf4f1e8, 0.8), dim, 1.05, 1.55, x, 4.75, 0.0, 2, 2);
+  for (const x of [-1.9, 1.9]) litWindow(group, standard(0xf4f1e8, 0.8), dim, 1.05, 1.5, x, 4.75, 0.0, 2, 2);
+
+  // Windows down both long sides: lit below, dimmer above.
+  for (const side of [-1, 1]) {
+    for (let z = -2.6; z > -DEPTH + 1; z -= 3.7) {
+      for (const [y, pane, height] of [[1.75, warm, 1.4], [4.6, dim, 1.3]]) {
+        const frame = box(group, dark, 0.1, height + 0.16, 1.26, side * half, y, z);
+        frame.position.x += side * 0.01;
+        box(group, pane, 0.04, height, 1.1, side * (half + 0.05), y, z);
+        box(group, dark, 0.03, height, 0.04, side * (half + 0.08), y, z);
+        box(group, dark, 0.03, 0.04, 1.1, side * (half + 0.08), y, z);
+      }
+    }
+  }
 
   // The hanging sign.
-  box(group, dark, 0.05, 0.05, 0.95, -half + 0.6, 4.2, 0.5);
-  const board = box(group, dark, 0.06, 0.7, 0.7, -half + 0.6, 3.8, 0.62);
+  box(group, dark, 0.05, 0.05, 0.95, half - 0.5, 4.2, 0.5);
+  const board = box(group, dark, 0.06, 0.7, 0.7, half - 0.5, 3.8, 0.62);
   board.castShadow = true;
-  for (const x of [-0.04, 0.04]) tube(group, brass, 0.2, 0.2, 0.01, -half + 0.6 + x, 3.8, 0.62, 20).rotation.z = Math.PI / 2;
+  for (const x of [-0.04, 0.04]) tube(group, brass, 0.2, 0.2, 0.01, half - 0.5 + x, 3.8, 0.62, 20).rotation.z = Math.PI / 2;
 
   const lamp = new THREE.PointLight(0xffb060, 9, 9, 2);
   lamp.position.set(0, 2.3, 1.3);
   group.add(lamp);
 
-  // The terrace: planters round two groups of barrels, and a parasol over each.
-  for (const side of [-1, 1]) {
-    const planters = [
-      [3.8, 0.4, side * 3.2, 2.9], [0.4, 2.75, side * 5.0, 1.72], [0.4, 1.7, side * 1.4, 2.25]
-    ];
-    for (const [width, depth, x, z] of planters) {
-      box(group, timber, width, 0.5, depth, x, 0.25, z).castShadow = true;
-      box(group, hedge, width - 0.08, 0.34, depth - 0.08, x, 0.66, z);
-    }
-    for (const x of [2.3, 3.9]) {
-      const barrel = tube(group, timber, 0.34, 0.34, 0.95, side * x, 0.475, 1.55, 14);
-      barrel.castShadow = true;
-      tube(group, timber, 0.4, 0.4, 0.05, side * x, 0.975, 1.55, 14);
-      for (const y of [0.22, 0.72]) tube(group, dark, 0.35, 0.35, 0.05, side * x, y, 1.55, 14);
-      for (const [dx, dz] of [[-0.62, 0.1], [0.5, 0.55]]) {
-        tube(group, dark, 0.16, 0.13, 0.55, side * x + dx, 0.275, 1.55 + dz, 10);
-      }
-      // Somebody left a glass out in the rain.
-      tube(group, standard(0x1a1210, 0.3), 0.04, 0.035, 0.1, side * x + 0.1, 1.05, 1.5, 10);
-    }
-    tube(group, dark, 0.03, 0.03, 2.7, side * 3.1, 1.35, 1.6, 8);
-    const parasol = new THREE.Mesh(new THREE.ConeGeometry(1.75, 0.55, 8), standard(0x1f4a3a, 0.9));
-    parasol.position.set(side * 3.1, 2.75, 1.6);
-    parasol.castShadow = true;
-    group.add(parasol);
+  // The terrace, on the side away from the lane: planters round two barrels, under a parasol.
+  const planters = [[2.35, 0.4, -2.47, 2.9], [0.4, 2.75, -3.45, 1.72], [0.4, 1.7, -1.5, 2.25]];
+  for (const [width, depth, x, z] of planters) {
+    box(group, timber, width, 0.5, depth, x, 0.25, z).castShadow = true;
+    box(group, hedge, width - 0.08, 0.34, depth - 0.08, x, 0.66, z);
   }
+  for (const [x, z] of [[-2.1, 1.1], [-2.8, 2.0]]) {
+    const barrel = tube(group, timber, 0.3, 0.3, 0.95, x, 0.475, z, 14);
+    barrel.castShadow = true;
+    tube(group, timber, 0.36, 0.36, 0.05, x, 0.975, z, 14);
+    for (const y of [0.22, 0.72]) tube(group, dark, 0.31, 0.31, 0.05, x, y, z, 14);
+    tube(group, dark, 0.15, 0.12, 0.55, x + 0.55, 0.275, z + 0.25, 10);
+    // Somebody left a glass out in the rain.
+    tube(group, standard(0x1a1210, 0.3), 0.04, 0.035, 0.1, x + 0.1, 1.05, z - 0.05, 10);
+  }
+  tube(group, dark, 0.03, 0.03, 2.7, -2.45, 1.35, 1.55, 8);
+  const parasol = new THREE.Mesh(new THREE.ConeGeometry(1.35, 0.5, 8), standard(0x1f4a3a, 0.9));
+  parasol.position.set(-2.45, 2.75, 1.55);
+  parasol.castShadow = true;
+  group.add(parasol);
+  // A bench under the other window, tight to the wall.
+  box(group, timber, 1.6, 0.08, 0.36, 2.3, 0.45, 0.28);
+  for (const x of [1.6, 3.0]) box(group, dark, 0.08, 0.45, 0.34, x, 0.225, 0.28);
   return group;
 }
 

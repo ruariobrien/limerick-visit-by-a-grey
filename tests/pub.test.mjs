@@ -19,8 +19,8 @@ test('the door is free, between the two halves of the terrace', () => {
   for (const solid of PUB_SOLIDS) ok(!pointInRing(door.x, door.z, solid.p), 'door inside the terrace');
   const out = leavePoint();
   for (const solid of PUB_SOLIDS) ok(!pointInRing(out.x, out.z, solid.p), 'way out inside the terrace');
-  const table = toWorld(3, 1.5);
-  ok(pointInRing(table.x, table.z, PUB_SOLIDS[0].p) || pointInRing(table.x, table.z, PUB_SOLIDS[1].p));
+  const table = toWorld(-2.5, 1.5);
+  ok(pointInRing(table.x, table.z, PUB_SOLIDS[0].p));
   ok(!nearDoor(door.x + 10, door.z));
 });
 

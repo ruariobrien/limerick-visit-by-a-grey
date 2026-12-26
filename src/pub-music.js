@@ -350,10 +350,8 @@ export function createPubMusic() {
   // `amount` is 0 for silence and 1 for the full room; `isInside` opens the door.
   function update(amount, isInside) {
     const wanted = Number.isFinite(amount) ? Math.max(0, Math.min(1, amount)) : 0;
-    if (wanted > 0 && context === null) start();
-    if (context === null) return;
-    if (wanted > 0 && context.state === 'suspended') context.resume().catch(() => {});
-    if (context.state !== 'running') return;
+    // The sound itself is switched on by unlock(), from a key press or a click.
+    if (context === null || context.state !== 'running') return;
 
     if (wanted > 0 && level === 0) {
       // Pick the session up at the top of a tune.
@@ -385,6 +383,7 @@ export function createPubMusic() {
     update,
     // Lets a key press or click wake the sound, as browsers demand.
     unlock() {
+      if (context === null) start();
       if (context !== null && context.state === 'suspended') context.resume().catch(() => {});
     },
     sing,
