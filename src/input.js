@@ -1,4 +1,4 @@
-const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE', 'ShiftLeft', 'ShiftRight', 'Space', 'Enter', 'KeyV', 'KeyH', 'KeyR', 'KeyM', 'KeyX']);
+const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE', 'ShiftLeft', 'ShiftRight', 'Space', 'Enter', 'KeyV', 'KeyH', 'KeyR', 'KeyM', 'KeyX', 'KeyF']);
 const META_CODES = new Set(['MetaLeft', 'MetaRight', 'Meta']);
 const PIXELS_PER_NOTCH = 100, LINE_PIXELS = 16, PAGE_PIXELS = 100;
 

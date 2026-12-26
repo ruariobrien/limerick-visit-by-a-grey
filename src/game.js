@@ -6,6 +6,7 @@ import { createSitePanel } from './site-panel.js';
 import { createCompass } from './compass.js';
 import { createSiteMarkers } from './site-markers.js';
 import { createDiscoveries, createVisit, pickSite } from './sites-logic.js';
+import { createLocals } from './locals.js';
 
 const MAX_DELTA = 0.1;
 const TITLE_RADIUS = 80;
@@ -35,7 +36,7 @@ function readStart(exit) {
   };
 }
 
-export function createGame({ camera, scene, element, world, castle, saucer, alien, sites, bounds, groundAt }) {
+export function createGame({ camera, scene, element, world, castle, saucer, alien, sites, bounds, groundAt, lines, roads }) {
   const titlePanel = document.getElementById('title');
   const helpPanel = document.getElementById('help');
   const heightPanel = document.getElementById('height');
@@ -90,6 +91,7 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   const markers = createSiteMarkers(markerSites, groundAt);
   markers.group.visible = false;
   scene.add(markers.group);
+  const locals = createLocals({ scene, camera, world, roads, lines, groundAt });
 
   function updateGuidance(dt) {
     const playing = state === 'playing';
@@ -247,6 +249,9 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   });
   input.onPress('KeyX', closeVisit);
   input.onPress('KeyE', openVisit);
+  input.onPress('KeyF', () => {
+    if (state === 'playing' && cameras.mode !== 'world') locals.ask();
+  });
   input.onPress('KeyR', () => {
     if (state === 'playing') {
       player.teleport(castle.gate.x, castle.gate.z - 3, Math.PI);
@@ -299,6 +304,10 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
     }
 
     updatePanels(false, step);
+    const position = alien.group.position;
+    locals.update(step, position.x, position.z,
+      visit.site === null ? null : visit.site.id,
+      state === 'playing', state === 'playing' && cameras.mode === 'world');
   }
 
   return {

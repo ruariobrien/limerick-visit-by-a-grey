@@ -138,6 +138,15 @@ async function main() {
   const sites = await sitesResponse.json();
   if (!Array.isArray(sites)) throw new Error('Site data is not a valid site list.');
 
+  setLoading('Loading dialogue…');
+  const linesResponse = await fetch('./data/lines.json');
+  if (!linesResponse.ok) throw new Error(`Dialogue data could not be loaded (HTTP ${linesResponse.status}).`);
+  const lines = await linesResponse.json();
+  if (lines == null || typeof lines !== 'object' || Array.isArray(lines) ||
+      !Array.isArray(lines.greet) || !Array.isArray(lines.chat)) {
+    throw new Error('Dialogue data is not a valid lines object.');
+  }
+
   setLoading('Building the city…');
   await waitForTwoFrames();
   const city = buildCity(cityData);
@@ -179,7 +188,9 @@ async function main() {
       alien,
       sites,
       bounds: cityData.bounds,
-      groundAt
+      groundAt,
+      lines,
+      roads: cityData.roads
     });
     Object.assign(window.__game, {
       world,

@@ -512,6 +512,64 @@ body {
   }
 }
 
+.speech-bubble,
+.local-hint {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.speech-bubble {
+  width: max-content;
+  max-width: 17rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.65rem;
+  background: #f7f1e8;
+  color: #1b2528;
+  font-size: 1rem;
+  line-height: 1.35;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  overflow-wrap: anywhere;
+}
+
+.speech-bubble.is-visible {
+  opacity: 1;
+}
+
+.speech-bubble::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: var(--tail-x, 50%);
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 0 0 0.15rem 0;
+  background: #f7f1e8;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.local-hint {
+  width: max-content;
+  max-width: calc(100vw - 1.5rem);
+  padding: 0.25rem 0.45rem;
+  border-radius: 0.35rem;
+  background: rgb(20 28 30 / 88%);
+  box-shadow: 0 0.25rem 0.75rem rgb(0 0 0 / 25%);
+  color: #f7f1e8;
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .speech-bubble {
+    transition: none;
+  }
+}
+
 [hidden] {
   display: none !important;
 }

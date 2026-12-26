@@ -1,0 +1,143 @@
+{
+  "greet": [
+    "Go 'way outta that. You've got no wheels, so how did you park?",
+    "Are you in the queue, or are you just standing there?",
+    "Mind yourself crossing there. They never stop for my mammy either.",
+    "The bus is full. You'll have to sit with the pigeons.",
+    "Lovely quiet spaceship. The bins make more noise on a Tuesday.",
+    "I had an uncle went grey like that overnight. Teacher.",
+    "He's not lost, Mary, he's just looking!",
+    "You're late. I've been standing here since you arrived.",
+    "You'd want something on those feet. Is there nobody at home minding you?",
+    "Ah, you're one of the Hogans. I'd know that head anywhere.",
+    "You've a cousin in Boston, haven't you? He's got your eyes.",
+    "If anyone asks, you're with the credit union.",
+    "You're the third one this week. The other two bought ice cream.",
+    "You came all that way and you didn't ring ahead?",
+    "I'll get you a seat. The one by the window is taken by a pigeon.",
+    "Come here till I tell you. You're standing on my foot.",
+    "The dog's not barking at you. He's barking at my lunch.",
+    "That's my bike. You're not going to ride it till you can sit on it.",
+    "You're not lost. You're just early for something.",
+    "You've a long walk to Boston. I wouldn't start from here.",
+    "You're after frightening my hens. They'll stop laying.",
+    "Stop there, space lad! I'm holding up my sign.",
+    "Come here, love, you're too thin. Have a bit of bread.",
+    "What's the fare from space? I'll meter it out for you.",
+    "I need you for show and tell. Bring your ship along.",
+    "Those arms are long. You'd make a grand keeper.",
+    "That's a lovely head. I'll bring the scissors round.",
+    "Hold this ladder steady, will you? My hands are full.",
+    "Bring the washing in, will you? It's coming down out there.",
+    "Can you hold on? I'm nearly done with this message.",
+    "Parcel for 'the grey lad'? I'll leave it here for you.",
+    "You're my son's friend, aren't you? Come in and sit down.",
+    "Let me look at your eyes. I'll see what glasses you need.",
+    "I'm up for the day. That ship looks like a tractor.",
+    "You're parked there. I'll have to move you along.",
+    "Got a coin for the music? I'll play you a song.",
+    "May I have a go of the spaceship? I'll be careful.",
+    "Neighbour, stop staring. Let him get on with his day.",
+    "We're closing in five. Have your chips and be off.",
+    "Where's my group? I'll count heads before we go.",
+    "I've told everyone about this ship for years. Nobody listened.",
+    "I don't see any teeth. I'll bring you a mirror.",
+    "I'm sure we were in school together. You were the quiet one.",
+    "Watch where you're going! I nearly hit you on my bike.",
+    "My knee's the only thing I want to talk about today."
+  ],
+  "chat": [
+    "Go straight on, past where the post office used to be, then left where Donal fell off the bike. You can't miss it.",
+    "I walked into town once and got lost in the next street. Took me three years to find the way back.",
+    "I don't mind visitors at all. It's the ones who don't take their shoes off. You're grand, so.",
+    "Your neighbour's gone and told the whole street. Now they're all outside to see if you can fly.",
+    "Don't park there. The space is taken by a very important pigeon, and they're not moving.",
+    "I had a visitor once who couldn't find the door. He went round the back and came in through the window. I didn't mind, but I did mind the curtain.",
+    "I don't mind the head, but I do mind it when you're looking through my window.",
+    "You can borrow my bike, but you'll have to return it. The chain's off again.",
+    "I stopped the traffic for you. Then you faced the wrong way, so I held up my sign again.",
+    "I took you round the moon once. The meter was still going when we got back.",
+    "I let you in goal once. You saved the whole team, then asked for new gloves.",
+    "I held your ladder steady. Then you climbed it and asked me to hold your hat.",
+    "I thought you were my son's friend. Then he called you his twin.",
+    "I thought that ship was a tractor. Then it ploughed the field all by itself.",
+    "I moved your parking space. Then you parked the whole street in it.",
+    "Watching the boy have a go, I saw him park the ship in my garden.",
+    "I lost my group for an hour. Then they found me asking if we were nearly done.",
+    "I told everyone about you for years. Then you landed on their roof.",
+    "We were in school together. Then you sat beside me and said we'd shared a desk.",
+    "I was going to talk about my knee. Then you asked and we forgot the ship."
+  ],
+  "bySite": {
+    "castle": [
+      "Eight hundred years old and there's still a draught in it.",
+      "They held off a siege in there, and I can't get a babysitter.",
+      "I cut the courtyard grass around that spaceship, and it still makes a grand landing pad."
+    ],
+    "st-marys": [
+      "My mother still says it's a bit new for her taste.",
+      "Mind the step. It's been there since 1168 and it still catches me.",
+      "I dust the old stones, and I'm glad the cathedral is still in daily use."
+    ],
+    "exchange": [
+      "They did all their deals here. No receipts, mind you.",
+      "That's the wall that's left. The rest of it went the way of my knees.",
+      "I sell umbrellas beside the columns, and the market used to have a roof."
+    ],
+    "treaty-stone": [
+      "Don't sit on it. The last thing that was put on it is still being talked about.",
+      "It's a stone, yeah. But you should see the size of the pedestal they gave it.",
+      "I climbed on the limestone as a boy, and I was shouted at for getting on it."
+    ],
+    "thomond-bridge": [
+      "Built around 1840. The traffic hasn't moved since.",
+      "Lovely view of the castle from here. You're standing in it.",
+      "I fish from the bridge and watch the castle, but I've caught nothing."
+    ],
+    "hunt-museum": [
+      "Don't stand still too long near that door. They'll put a label on you.",
+      "Two thousand things in there, and I can't find my glasses.",
+      "I watch the door, and I've looked at about 2,000 works in here."
+    ],
+    "baals-bridge": [
+      "One arch, and it never complains. I've two, and they're killing me.",
+      "Take the hump slowly. My scones didn't.",
+      "I push the pram up the hump, and my arms do all the complaining."
+    ],
+    "sarsfield-bridge": [
+      "They changed the name on it. My aunt still won't.",
+      "If you drop something off that bridge, it's in Foynes by teatime.",
+      "I'm late for rowing training, and I've only just left the bridge called Wellesley."
+    ],
+    "milk-market": [
+      "Come Saturday for the cheese. Come early, or it's only the smell.",
+      "Try the cheese. He won't let you leave till you do.",
+      "I sell cheese under the canopy, and I've inspected it for health and safety."
+    ],
+    "st-johns": [
+      "They measured the spire again and it got shorter. Same as my husband.",
+      "If you hit that spire on the way in, say nothing.",
+      "I've got a crick in my neck from looking up at that spire."
+    ],
+    "city-walls": [
+      "Strong walls, those. You'd want to see the draught in my own.",
+      "Built to keep strangers out. They left a gap for you.",
+      "My garden ends at the wall, so I use the gap to get through."
+    ],
+    "oconnell": [
+      "He's been up there in the rain since 1857, and not a word out of him.",
+      "Meet me at the statue, he said. That was at two o'clock.",
+      "I feed the pigeons at the statue, and they follow me everywhere."
+    ],
+    "soviet": [
+      "They ran the whole city for two weeks. I can't run a bath.",
+      "They printed their own money. I tried that with bus tickets.",
+      "I run the shop, and they asked me to take the money they printed."
+    ],
+    "peoples-park": [
+      "That's a lovely bench. My father proposed on it. She said she'd see.",
+      "Mind the ducks. They've no manners and they know your pockets.",
+      "I'm a child, and I want you to push me on the swing."
+    ]
+  }
+}
