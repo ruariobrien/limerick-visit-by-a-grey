@@ -130,6 +130,32 @@ function makeBridgeSegments(roads) {
   return { segments, maximumReach };
 }
 
+function makeLaneSegments(roads) {
+  const segments = [];
+  let maximumReach = 0;
+  if (!Array.isArray(roads)) return { segments, maximumReach };
+
+  for (const road of roads) {
+    if (road == null || road.t !== 1 || !Array.isArray(road.p)) continue;
+    const width = Number.isFinite(road.w) ? Math.max(0, road.w) : 0;
+    const halfWidth = Math.min(width, 5) / 2;
+    const reach = Math.max(halfWidth, 0.4);
+    for (let i = 0; i + 1 < road.p.length; i++) {
+      const a = road.p[i];
+      const b = road.p[i + 1];
+      if (!isPoint(a) || !isPoint(b)) continue;
+      maximumReach = Math.max(maximumReach, reach);
+      segments.push({
+        ax: a[0], az: a[1], bx: b[0], bz: b[1], halfWidth,
+        minX: Math.min(a[0], b[0]), maxX: Math.max(a[0], b[0]),
+        minZ: Math.min(a[1], b[1]), maxZ: Math.max(a[1], b[1]),
+        query: 0
+      });
+    }
+  }
+  return { segments, maximumReach };
+}
+
 const FREE_DIRECTIONS = [];
 for (let i = 0; i < FREE_SEARCH_DIRECTIONS; i++) {
   const angle = i * Math.PI * 2 / FREE_SEARCH_DIRECTIONS;
@@ -169,7 +195,7 @@ export function createCollision(city, extraSolids = []) {
     const key = cellKey(cx, cz);
     let cell = grid.get(key);
     if (cell == null) {
-      cell = { solids: [], edges: [], waters: [], bridges: [] };
+      cell = { solids: [], edges: [], waters: [], bridges: [], lanes: [] };
       grid.set(key, cell);
     }
     return cell;
@@ -193,7 +219,11 @@ export function createCollision(city, extraSolids = []) {
     }
   }
 
-  function indexPolygon(polygon, water) {
+  function indexPolygon(polygon, water, extraSolid = false) {
+    if (extraSolid) {
+      polygon.extraSolid = true;
+      for (const edge of polygon.edges) edge.extraSolid = true;
+    }
     const range = cellRange(polygon);
     for (let cx = range.minX; cx <= range.maxX; cx++) {
       for (let cz = range.minZ; cz <= range.maxZ; cz++) {
@@ -214,12 +244,23 @@ export function createCollision(city, extraSolids = []) {
     }
   }
 
+  function indexLane(segment) {
+    const range = cellRange(segment);
+    for (let cx = range.minX; cx <= range.maxX; cx++) {
+      for (let cz = range.minZ; cz <= range.maxZ; cz++) {
+        getCell(cx, cz).lanes.push(segment);
+      }
+    }
+  }
+
   const buildings = Array.isArray(source.buildings) ? source.buildings : [];
-  const solids = buildings.filter(building => !isOpenCanopy(building))
-    .concat(Array.isArray(extraSolids) ? extraSolids : []);
-  for (const raw of solids) {
+  for (const raw of buildings.filter(building => !isOpenCanopy(building))) {
     const polygon = makePolygon(raw);
     if (polygon != null) indexPolygon(polygon, false);
+  }
+  for (const raw of Array.isArray(extraSolids) ? extraSolids : []) {
+    const polygon = makePolygon(raw);
+    if (polygon != null) indexPolygon(polygon, false, true);
   }
   const waters = Array.isArray(source.water) ? source.water : [];
   for (const raw of waters) {
@@ -228,6 +269,8 @@ export function createCollision(city, extraSolids = []) {
   }
   const bridges = makeBridgeSegments(source.roads);
   for (const segment of bridges.segments) indexBridge(segment);
+  const lanes = makeLaneSegments(source.roads);
+  for (const segment of lanes.segments) indexLane(segment);
 
   function nearbyCells(x, z, radius) {
     query.cells.length = 0;
@@ -271,13 +314,20 @@ export function createCollision(city, extraSolids = []) {
   function inSolid(x, z) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
     const cells = nearbyCells(x, z, CELL_PADDING);
+    let buildingBlocked = false;
+    let extraSolidBlocked = false;
     for (const cell of cells) {
       for (const polygon of cell.solids) {
         if (polygon.query === query.token) continue;
         polygon.query = query.token;
-        if (pointInRing(x, z, polygon.outer) && !inHole(x, z, polygon)) return true;
+        if (pointInRing(x, z, polygon.outer) && !inHole(x, z, polygon)) {
+          if (polygon.extraSolid) extraSolidBlocked = true;
+          else buildingBlocked = true;
+        }
       }
     }
+    if (extraSolidBlocked) return true;
+    if (buildingBlocked && !inLane(x, z, 0)) return true;
     return false;
   }
 
@@ -298,6 +348,25 @@ export function createCollision(city, extraSolids = []) {
     return false;
   }
 
+  function inLane(x, z, r) {
+    if (!Number.isFinite(x) || !Number.isFinite(z) || !isRadius(r) ||
+        lanes.segments.length === 0) {
+      return false;
+    }
+    const cells = nearbyCells(x, z, lanes.maximumReach + CELL_PADDING);
+    for (const cell of cells) {
+      for (const segment of cell.lanes) {
+        if (segment.query === query.token) continue;
+        segment.query = query.token;
+        const reach = Math.max(segment.halfWidth - r, 0.4);
+        if (distToSegment(x, z, segment.ax, segment.az, segment.bx, segment.bz) <= reach) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   function canStand(x, z, r) {
     if (!Number.isFinite(x) || !Number.isFinite(z) || !isRadius(r)) return false;
     if (bounds != null &&
@@ -308,17 +377,25 @@ export function createCollision(city, extraSolids = []) {
 
     const cells = nearbyCells(x, z, r + CELL_PADDING);
     let water = false;
+    let buildingBlocked = false;
+    let extraSolidBlocked = false;
     for (const cell of cells) {
       for (const polygon of cell.solids) {
         if (polygon.query === query.token) continue;
         polygon.query = query.token;
-        if (pointInRing(x, z, polygon.outer) && !inHole(x, z, polygon)) return false;
+        if (pointInRing(x, z, polygon.outer) && !inHole(x, z, polygon)) {
+          if (polygon.extraSolid) extraSolidBlocked = true;
+          else buildingBlocked = true;
+        }
       }
       if (r > 0) {
         for (const edge of cell.edges) {
           if (edge.query === query.token) continue;
           edge.query = query.token;
-          if (distToSegment(x, z, edge.ax, edge.az, edge.bx, edge.bz) < r) return false;
+          if (distToSegment(x, z, edge.ax, edge.az, edge.bx, edge.bz) < r) {
+            if (edge.extraSolid) extraSolidBlocked = true;
+            else buildingBlocked = true;
+          }
         }
       }
       for (const polygon of cell.waters) {
@@ -327,6 +404,8 @@ export function createCollision(city, extraSolids = []) {
         if (pointInRing(x, z, polygon.outer) && !inHole(x, z, polygon)) water = true;
       }
     }
+    if (extraSolidBlocked) return false;
+    if (buildingBlocked && !inLane(x, z, r)) return false;
     return !water || onBridge(x, z);
   }
 
@@ -426,5 +505,5 @@ export function createCollision(city, extraSolids = []) {
     return { x: currentX, z: currentZ };
   }
 
-  return { isWater, onBridge, inSolid, canStand, move, findFree };
+  return { isWater, onBridge, inLane, inSolid, canStand, move, findFree };
 }

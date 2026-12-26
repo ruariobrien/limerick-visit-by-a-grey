@@ -11,6 +11,17 @@ const SWEEP_STEPS = 600;
 const SWEEP_RADIUS = 0.35;
 const SWEEP_START_DISTANCE = SWEEP_RADIUS + 0.01;
 
+function walkLane(world, points, r = SWEEP_RADIUS) {
+  for (let i = 0; i + 1 < points.length; i++) {
+    const [x, z] = points[i];
+    const [nextX, nextZ] = points[i + 1];
+    const result = world.move(x, z, nextX - x, nextZ - z, r);
+    near(result.x, nextX);
+    near(result.z, nextZ);
+    ok(world.canStand(result.x, result.z, r), 'lane walk should remain standable');
+  }
+}
+
 function makeSweepWall(angle) {
   const tx = Math.cos(angle);
   const tz = Math.sin(angle);
@@ -312,6 +323,85 @@ test('empty and degenerate inputs are safe', () => {
   });
   ok(world.canStand(5, 5, 0), 'degenerate shapes should not crash checks');
   ok(world.onBridge(2, 2), 'zero-length bridge segment should still work');
+});
+
+test('a lane under a building can be walked in both directions', () => {
+  const world = createCollision({
+    bounds,
+    buildings: [{ p: rectangle(-5, -5, 5, 5) }],
+    roads: [{ p: [[-10, 0], [10, 0]], w: 4, t: 1 }]
+  });
+  const points = [[-8, 0], [8, 0]];
+  walkLane(world, points);
+  walkLane(world, points.slice().reverse());
+  ok(!world.inSolid(0, 0), 'lane should not be solid at radius zero');
+});
+
+test('a bent lane under a building can be walked in both directions', () => {
+  const world = createCollision({
+    bounds,
+    buildings: [{ p: rectangle(-5, -5, 5, 5) }],
+    roads: [{
+      p: [[-10, 0], [-2, 0], [2, 2], [10, 2]], w: 4, t: 1
+    }]
+  });
+  const points = [[-10, 0], [-2, 0], [2, 2], [10, 2]];
+  walkLane(world, points);
+  walkLane(world, points.slice().reverse());
+});
+
+test('lane allowance accounts for the standing radius', () => {
+  const world = createCollision({
+    bounds,
+    buildings: [{ p: rectangle(-5, -5, 5, 5) }],
+    roads: [{ p: [[-10, 0], [10, 0]], w: 4, t: 1 }]
+  });
+  ok(world.canStand(0, 1.5, 0.35), '1.5 m from the lane centre should be standable');
+  ok(!world.canStand(0, 1.8, 0.35), '1.8 m from the lane centre should be blocked');
+});
+
+test('the same road without a lane marker stays blocked', () => {
+  const world = createCollision({
+    bounds,
+    buildings: [{ p: rectangle(-5, -5, 5, 5) }],
+    roads: [{ p: [[-10, 0], [10, 0]], w: 4 }]
+  });
+  ok(!world.canStand(0, 0, 0.35), 'unmarked road should not open the building');
+  ok(world.inSolid(0, 0), 'unmarked road should leave the building solid');
+});
+
+test('a lane does not override an extra solid or its edge clearance', () => {
+  const world = createCollision({
+    bounds,
+    roads: [{ p: [[-10, 0], [10, 0]], w: 4, t: 1 }]
+  }, [{ p: rectangle(-5, -0.1, 5, 0.1) }]);
+  ok(!world.canStand(0, 0, 0.35), 'extra solid interior should still block');
+  ok(!world.canStand(0, 0.2, 0.35), 'extra solid edge clearance should still block');
+  ok(world.inSolid(0, 0), 'extra solid should remain solid in a lane');
+});
+
+test('a lane ending on a building outline can be entered from the street', () => {
+  const world = createCollision({
+    bounds,
+    buildings: [{ p: rectangle(0, -5, 10, 5) }],
+    roads: [{ p: [[-5, 0], [0, 0]], w: 4, t: 1 }]
+  });
+  ok(world.canStand(0, 0, 0.35), 'lane end on the outline should be standable');
+  const result = world.move(-1, 0, 1, 0, 0.35);
+  near(result.x, 0);
+  near(result.z, 0);
+  ok(!world.inSolid(0, 0), 'lane end should not be solid at radius zero');
+});
+
+test('a lane over water is not standable', () => {
+  const world = createCollision({
+    bounds,
+    buildings: [{ p: rectangle(-5, -5, 5, 5) }],
+    water: [{ p: rectangle(-5, -5, 5, 5) }],
+    roads: [{ p: [[-10, 0], [10, 0]], w: 4, t: 1 }]
+  });
+  ok(world.isWater(0, 0), 'lane should still be over water');
+  ok(!world.canStand(0, 0, 0.35), 'lane should not override water');
 });
 
 done();
