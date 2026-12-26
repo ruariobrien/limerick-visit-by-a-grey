@@ -233,6 +233,19 @@ test('createDiscoveries works with null storage and finds the nearest site', () 
   eq(discoveries.count, 3);
 });
 
+test('createDiscoveries merges saved ids from another window before adding', () => {
+  const storage = makeStorage();
+  const first = createDiscoveries(['a', 'b', 'c'], storage);
+  const second = createDiscoveries(['a', 'b', 'c'], storage);
+
+  ok(first.add('a'));
+  ok(second.add('b'));
+  eq(storedIds(storage).sort(), ['a', 'b']);
+  ok(first.add('c'));
+  eq(storedIds(storage).sort(), ['a', 'b', 'c']);
+  ok(first.has('b'));
+});
+
 test('bearingTo gives the stated examples', () => {
   near(bearingTo(0, 0, 0, 10, 0), PI / 2);
   near(bearingTo(0, 0, 0, 0, 10), PI);

@@ -32,6 +32,7 @@ export function createSitePanel(element) {
   const noteText = makeNode(doc, 'p', 'site-log');
   note.append(noteTitle, noteText);
   const discovery = makeNode(doc, 'p', 'site-discovery');
+  discovery.setAttribute('aria-live', 'off');
   const progress = makeNode(doc, 'p', 'site-progress');
   card.append(close, date, name, text, note, discovery, progress);
 
@@ -61,6 +62,7 @@ export function createSitePanel(element) {
     const changed = shownId !== site.id || shownCount !== count || shownTotal !== total;
     if (visible && !changed && !isNew) return;
 
+    card.scrollTop = 0;
     clearNewTimer();
     setText(date, site.date);
     setText(name, site.name);

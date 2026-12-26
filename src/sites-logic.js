@@ -43,19 +43,23 @@ export function createDiscoveries(ids, storage) {
   const known = new Set(ids);
   const found = new Set();
 
-  try {
-    const savedText = storage ? storage.getItem(DISCOVERY_KEY) : null;
-    if (savedText != null) {
-      const saved = JSON.parse(savedText);
-      if (Array.isArray(saved)) {
-        for (const id of saved) {
-          if (known.has(id)) found.add(id);
+  function readSaved() {
+    try {
+      const savedText = storage ? storage.getItem(DISCOVERY_KEY) : null;
+      if (savedText != null) {
+        const saved = JSON.parse(savedText);
+        if (Array.isArray(saved)) {
+          for (const id of saved) {
+            if (known.has(id)) found.add(id);
+          }
         }
       }
+    } catch (error) {
+      // An unavailable storage must not stop the game.
     }
-  } catch (error) {
-    // An unavailable storage must not stop the game.
   }
+
+  readSaved();
 
   return {
     get count() { return found.size; },
@@ -64,6 +68,7 @@ export function createDiscoveries(ids, storage) {
       return found.has(id);
     },
     add(id) {
+      readSaved();
       if (!known.has(id) || found.has(id)) return false;
       found.add(id);
       try {

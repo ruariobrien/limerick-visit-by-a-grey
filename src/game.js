@@ -72,6 +72,15 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   }
   const discoveries = createDiscoveries(sites.map(site => site.id), storage);
   const visit = createVisit();
+
+  function isNarrow() {
+    return window.innerWidth <= 44 * 16;
+  }
+
+  function isCardVisible() {
+    return state === 'playing' && cameras.mode !== 'world' && visit.open && visit.site !== null;
+  }
+
   let pendingNewId = null;
   const compassElement = document.getElementById('compass');
   const compass = createCompass(compassElement, sites, discoveries);
@@ -97,11 +106,10 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
     titlePanel.hidden = state !== 'title';
     skipPanel.hidden = state !== 'landing';
     const inWorld = state === 'playing' && cameras.mode === 'world';
-    const cardVisible = state === 'playing' && !inWorld && visit.open && visit.site !== null;
+    const cardVisible = isCardVisible();
     const hintVisible = state === 'playing' && !inWorld && !visit.open && visit.site !== null;
-    const narrow = window.innerWidth <= 44 * 16;
-    helpPanel.hidden = state !== 'playing' || !helpVisible ||
-      (narrow && (cardVisible || hintVisible));
+    const narrow = isNarrow();
+    helpPanel.hidden = state !== 'playing' || !helpVisible || (narrow && cardVisible);
 
     const showHeight = inWorld;
     heightPanel.hidden = !showHeight;
@@ -133,7 +141,7 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   }
 
   function closeVisit() {
-    if (state !== 'playing' || visit.site === null) return;
+    if (state !== 'playing' || cameras.mode === 'world' || visit.site === null) return;
     visit.close();
     pendingNewId = null;
     updatePanels(cameras.mode === 'world');
@@ -228,7 +236,12 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   });
   input.onPress('KeyH', () => {
     if (state === 'playing') {
-      helpVisible = !helpVisible;
+      if (isNarrow() && isCardVisible() && helpVisible) {
+        closeVisit();
+        helpVisible = true;
+      } else {
+        helpVisible = !helpVisible;
+      }
       updatePanels();
     }
   });

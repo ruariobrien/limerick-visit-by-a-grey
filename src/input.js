@@ -5,17 +5,29 @@ const PIXELS_PER_NOTCH = 100, LINE_PIXELS = 16, PAGE_PIXELS = 100;
 function finiteOr(value, fallback) { return Number.isFinite(value) ? value : fallback; }
 function isMetaRelease(event) { return META_CODES.has(event.code) || event.key === 'Meta'; }
 
-function isInteractive(target) {
+function isTextField(target) {
   if (target == null || (typeof target !== 'object' && typeof target !== 'function')) return false;
   const tag = typeof target.tagName === 'string' ? target.tagName.toLowerCase() : '';
-  if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button') return true;
+  if (tag === 'input' || tag === 'textarea' || tag === 'select') return true;
   if (target.isContentEditable) return true;
+  if (typeof target.getAttribute === 'function') {
+    const editable = target.getAttribute('contenteditable');
+    if (editable === 'true' || editable === '') return true;
+  }
+  if (typeof target.closest === 'function') return target.closest('input, textarea, select, [contenteditable="true"]') != null;
+  return false;
+}
+
+function isButton(target) {
+  if (target == null || (typeof target !== 'object' && typeof target !== 'function')) return false;
+  const tag = typeof target.tagName === 'string' ? target.tagName.toLowerCase() : '';
+  if (tag === 'button') return true;
   if (typeof target.role === 'string' && target.role.toLowerCase() === 'button') return true;
   if (typeof target.getAttribute === 'function') {
-    const role = target.getAttribute('role'), editable = target.getAttribute('contenteditable');
-    if ((typeof role === 'string' && role.toLowerCase() === 'button') || editable === 'true' || editable === '') return true;
+    const role = target.getAttribute('role');
+    if (typeof role === 'string' && role.toLowerCase() === 'button') return true;
   }
-  if (typeof target.closest === 'function') return target.closest('input, textarea, select, button, [role="button"], [contenteditable="true"]') != null;
+  if (typeof target.closest === 'function') return target.closest('button, [role="button"]') != null;
   return false;
 }
 
@@ -62,8 +74,11 @@ export function createInput(element) {
   }
 
   function shouldIgnoreKey(event) {
-    return Boolean(event.metaKey || event.ctrlKey || event.altKey) || isInteractive(doc && doc.activeElement) ||
-      isInteractive(event.target) || isInteractive(win);
+    if (Boolean(event.metaKey || event.ctrlKey || event.altKey)) return true;
+    const targets = [doc && doc.activeElement, event.target, win];
+    if (targets.some(isTextField)) return true;
+    const activationKey = event.code === 'Enter' || event.code === 'Space';
+    return activationKey && targets.some(isButton);
   }
 
   function onKeyDown(event) {
