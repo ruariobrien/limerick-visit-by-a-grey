@@ -253,8 +253,6 @@ export function createCollision(city, extraSolids = []) {
   const source = city != null && typeof city === 'object' ? city : {};
   const grid = new Map();
   const query = { cells: [], token: 0 };
-  const cityBuildings = [];
-  const waterPolygons = [];
   const buildingCandidates = [];
   let bounds = null;
 
@@ -338,10 +336,7 @@ export function createCollision(city, extraSolids = []) {
   const buildings = Array.isArray(source.buildings) ? source.buildings : [];
   for (const raw of buildings.filter(building => !isOpenCanopy(building))) {
     const polygon = makePolygon(raw);
-    if (polygon != null) {
-      cityBuildings.push(polygon);
-      indexPolygon(polygon, false);
-    }
+    if (polygon != null) indexPolygon(polygon, false);
   }
   for (const raw of Array.isArray(extraSolids) ? extraSolids : []) {
     const polygon = makePolygon(raw);
@@ -350,29 +345,45 @@ export function createCollision(city, extraSolids = []) {
   const waters = Array.isArray(source.water) ? source.water : [];
   for (const raw of waters) {
     const polygon = makePolygon(raw);
-    if (polygon != null) {
-      waterPolygons.push(polygon);
-      indexPolygon(polygon, true);
-    }
+    if (polygon != null) indexPolygon(polygon, true);
   }
   const bridges = makeStrips(source.roads, 'bridge');
   const lanes = makeStrips(source.roads, 'lane');
   for (const segment of bridges.segments) {
-    segment.startExtension = calculateExtension(segment, true, waterPolygons);
-    segment.endExtension = calculateExtension(segment, false, waterPolygons);
+    if (segment.startOpen) {
+      segment.startExtension = calculateExtension(segment, true, true);
+    }
+    if (segment.endOpen) {
+      segment.endExtension = calculateExtension(segment, false, true);
+    }
   }
   for (const segment of lanes.segments) {
-    segment.startExtension = calculateExtension(segment, true, cityBuildings);
-    segment.endExtension = calculateExtension(segment, false, cityBuildings);
+    if (segment.startOpen) {
+      segment.startExtension = calculateExtension(segment, true, false);
+    }
+    if (segment.endOpen) {
+      segment.endExtension = calculateExtension(segment, false, false);
+    }
   }
   for (const info of lanes.roadInfos) findLaneBuildings(info);
   for (const segment of bridges.segments) indexBridge(segment);
   for (const segment of lanes.segments) indexLane(segment);
 
-  function extensionPointClear(x, z, polygons) {
-    for (const polygon of polygons) {
-      if (pointInRing(x, z, polygon.outer) && !inHole(x, z, polygon)) return false;
-      for (const edge of polygon.edges) {
+  function extensionPointClear(x, z, water) {
+    const cells = nearbyCells(x, z, CELL_PADDING);
+    for (const cell of cells) {
+      const polygons = water ? cell.waters : cell.solids;
+      for (const polygon of polygons) {
+        if (!water && polygon.extraSolid) continue;
+        if (polygon.query === query.token) continue;
+        polygon.query = query.token;
+        if (pointInRing(x, z, polygon.outer) && !inHole(x, z, polygon)) return false;
+      }
+      const edges = water ? cell.waterEdges : cell.edges;
+      for (const edge of edges) {
+        if (!water && edge.extraSolid) continue;
+        if (edge.query === query.token) continue;
+        edge.query = query.token;
         if (distToSegment(x, z, edge.ax, edge.az, edge.bx, edge.bz) < EXTENSION_CLEARANCE) {
           return false;
         }
@@ -381,7 +392,7 @@ export function createCollision(city, extraSolids = []) {
     return true;
   }
 
-  function calculateExtension(segment, start, polygons) {
+  function calculateExtension(segment, start, water) {
     if (segment.length === 0) return 0;
     const direction = start ? -1 : 1;
     const dx = segment.dx / segment.length * direction;
@@ -390,7 +401,7 @@ export function createCollision(city, extraSolids = []) {
     const z = start ? segment.az : segment.bz;
     for (let step = 0; step <= EXTENSION_STEPS; step++) {
       const distance = step * 0.1;
-      if (extensionPointClear(x + dx * distance, z + dz * distance, polygons)) {
+      if (extensionPointClear(x + dx * distance, z + dz * distance, water)) {
         return distance + 0.1;
       }
     }
@@ -398,9 +409,14 @@ export function createCollision(city, extraSolids = []) {
   }
 
   function markLaneBuildings(x, z, buildings) {
-    for (const polygon of cityBuildings) {
-      if (pointInRing(x, z, polygon.outer) && !inHole(x, z, polygon)) {
-        buildings.add(polygon);
+    const cells = nearbyCells(x, z, CELL_PADDING);
+    for (const cell of cells) {
+      for (const polygon of cell.solids) {
+        if (polygon.extraSolid || polygon.query === query.token) continue;
+        polygon.query = query.token;
+        if (pointInRing(x, z, polygon.outer) && !inHole(x, z, polygon)) {
+          buildings.add(polygon);
+        }
       }
     }
   }
