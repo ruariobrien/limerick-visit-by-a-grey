@@ -5,7 +5,6 @@ import {
   addFrustum,
   addGableHood,
   addMesh,
-  addOrientedBox,
   addPanel,
   lancetShape,
   makeFace,
@@ -19,8 +18,6 @@ import {
 
 const JOHN_STONE = new THREE.Color().setRGB(2.0, 2.1, 2.25);
 const JOHN_TRIM = new THREE.Color().setRGB(2.3, 2.4, 2.5);
-const MARY_STONE = new THREE.Color().setRGB(1.2, 1.27, 1.35);
-const MARY_TRIM = new THREE.Color().setRGB(1.4, 1.47, 1.55);
 const OPENING = new THREE.Color(0x17232a);
 const CROSS = new THREE.Color(0xd8dcd6);
 const OPENING_OFFSET = 0.14;
@@ -107,62 +104,6 @@ function buildSaintJohn(sinks) {
   addBox(metal, 568, 790, 0.18, 1.15, 80.05, 80.28, CROSS);
 }
 
-function addMaryBattlements(sink) {
-  for (let side = 0; side < 4; side++) {
-    const face = verticalFace(120, 160, 4, side);
-    const offset = 0.05;
-    const centre = [
-      face.origin[0] + face.normal[0] * offset,
-      face.origin[2] + face.normal[2] * offset
-    ];
-    addOrientedBox(sink, centre[0], centre[1], face.tangent, face.normal,
-      8.35, 0.55, 36, 36.5, MARY_STONE);
-    for (const u of [-3.2, -1.6, 0, 1.6, 3.2]) {
-      const x = face.origin[0] + face.tangent[0] * u + face.normal[0] * offset;
-      const z = face.origin[2] + face.tangent[2] * u + face.normal[2] * offset;
-      // Each merlon has a broad lower step and a narrower upper step.
-      addOrientedBox(sink, x, z, face.tangent, face.normal,
-        0.9, 0.62, 36.45, 37.05, MARY_STONE);
-      addOrientedBox(sink, x, z, face.tangent, face.normal,
-        0.62, 0.48, 37.05, 37.55, MARY_STONE);
-    }
-  }
-}
-
-function addMaryOpenings(sinkStone, sinkOpenings) {
-  for (let side = 0; side < 4; side++) {
-    const face = verticalFace(120, 160, 4, side);
-    for (const u of [-1.45, 1.45]) {
-      const frame = shiftedShape(lancetShape(0.62, 18.5, 27.2, 28.6), u);
-      const opening = shiftedShape(lancetShape(0.32, 19.0, 27.0, 28.0), u);
-      addPanel(sinkStone, face, frame, FRAME_OFFSET, MARY_TRIM);
-      addPanel(sinkOpenings, face, opening, OPENING_OFFSET, OPENING);
-    }
-  }
-}
-
-function buildSaintMary(sinks) {
-  const { stone, openings } = sinks;
-  addBox(stone, 120, 160, 8, 8, 0, 36, MARY_STONE);
-  addMaryOpenings(stone, openings);
-  addMaryBattlements(stone);
-
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const x = 120 + sx * 4;
-      const z = 160 + sz * 4;
-      addBox(stone, x, z, 1.55, 1.55, 0, 38.2, MARY_STONE);
-      addBox(stone, x, z, 1.85, 1.85, 38.2, 38.55, MARY_TRIM);
-      // Small stepped blocks give the turrets their own crenellated tops.
-      for (const ox of [-0.65, 0.65]) {
-        for (const oz of [-0.65, 0.65]) {
-          addBox(stone, x + ox, z + oz, 0.38, 0.38, 38.55, 39.25, MARY_STONE);
-        }
-      }
-    }
-  }
-}
-
 export function buildLandmarks() {
   const limestone = stoneMaterial();
   const openingMaterial = new THREE.MeshStandardMaterial({
@@ -184,12 +125,16 @@ export function buildLandmarks() {
   // final merge without mixing attribute layouts between primitive types.
   const sinks = { stone: newSink(), openings: newSink(), metal: newSink() };
   buildSaintJohn(sinks);
-  buildSaintMary(sinks);
 
   const group = new THREE.Group();
   group.name = 'landmarks';
   addMesh(group, sinks.stone, limestone, 'cathedral limestone');
   addMesh(group, sinks.openings, openingMaterial, 'cathedral openings');
   addMesh(group, sinks.metal, crossMaterial, 'cathedral crosses');
+
+  // Saint John's tower is built at (568, 790) along the map axes; the church is turned.
+  const turn = -0.5009, cos = Math.cos(turn), sin = Math.sin(turn);
+  group.rotation.y = turn;
+  group.position.set(566.4 - (568 * cos + 790 * sin), 0, 790.1 - (790 * cos - 568 * sin));
   return group;
 }
