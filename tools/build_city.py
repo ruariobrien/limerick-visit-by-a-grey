@@ -5,6 +5,7 @@ import json
 import math
 import re
 import sys
+from bisect import bisect_right
 from pathlib import Path
 
 
@@ -17,6 +18,31 @@ ENDPOINT_TOLERANCE = 0.2
 CASTLE_BUILDING_RELATION_ID = 1304392
 # The full medieval wall circuit is mostly gone and crosses modern streets.
 EXCLUDED_CITY_WALLS_WAY_ID = 398919520
+# This lock is part of the tidal river rather than a separate water shape.
+EXCLUDED_LOCK_WAY_ID = 1188464698
+# These lanes pass underneath buildings without an OSM tunnel tag.
+UNDER_BUILDING_LANE_WAY_IDS = frozenset(
+    {398891770, 597661498, 398895101, 805150435}
+)
+# This city-wall way is a closed outline and needs a centre line instead.
+CITY_WALL_OUTLINE_WAY_ID = 400468687
+
+# Landmark heights take precedence over all other height information.
+BUILDING_HEIGHT_OVERRIDES = {7374756: 20.0, 87651393: 14.0}
+OLD_CENTRE_BOUNDS = (-450.0, 500.0, 100.0, 1250.0)
+OLD_CENTRE_BASE_HEIGHT = 14.3
+OLD_CENTRE_MIN_AREA = 40.0
+OLD_CENTRE_BUILDING_KINDS = frozenset(
+    {"yes", "retail", "commercial", "office", "apartments", "house"}
+)
+RESIDENTIAL_BUILDING_KINDS = frozenset(
+    {"house", "terrace", "semidetached_house", "detached"}
+)
+BUILDING_GRID_CELL_SIZE = 50.0
+CANAL_HALF_WIDTH = 7.0
+CANAL_CLEARANCE = 16.0
+CANAL_SAMPLE_STEP = 1.0
+WALL_CENTRE_LINE_POINT_COUNT = 41
 
 _NUMBER = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)"
 _HEIGHT_RE = re.compile(
@@ -33,13 +59,15 @@ def project(lat, lon):
     return x, z
 
 
-def _stable_variation(element_id):
+def _stable_variation(element_id, building=None):
     try:
         seed = int(element_id)
     except (TypeError, ValueError):
         seed = sum((index + 1) * ord(char) for index, char in enumerate(str(element_id)))
     # Integer arithmetic makes this repeatable across Python processes.
     fraction = ((seed * 1103515245 + 12345) % 101) / 100.0
+    if building in RESIDENTIAL_BUILDING_KINDS:
+        return 0.96 + 0.08 * fraction
     return 0.85 + 0.30 * fraction
 
 
@@ -47,19 +75,33 @@ def _parse_number(value, pattern):
     if value is None or isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        return float(value)
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return number if math.isfinite(number) else None
     match = pattern.match(str(value))
     if match is None:
         return None
     try:
-        return float(match.group(1))
+        number = float(match.group(1))
     except ValueError:
         return None
+    return number if math.isfinite(number) else None
 
 
-def parse_height(tags, element_id):
+def parse_height(tags, element_id, base_height=None):
     """Return a building height in metres, with deterministic defaults."""
     tags = tags or {}
+    override = BUILDING_HEIGHT_OVERRIDES.get(element_id)
+    if override is None:
+        try:
+            override = BUILDING_HEIGHT_OVERRIDES.get(int(element_id))
+        except (TypeError, ValueError):
+            pass
+    if override is not None:
+        return override
+
     height = _parse_number(tags.get("height"), _HEIGHT_RE)
     if height is not None:
         return max(2.5, min(60.0, height))
@@ -90,8 +132,8 @@ def parse_height(tags, element_id):
         "industrial": 8.0,
         "warehouse": 8.0,
     }
-    base = defaults.get(building, 8.5)
-    value = base * _stable_variation(element_id)
+    base = defaults.get(building, 8.5) if base_height is None else base_height
+    value = base * _stable_variation(element_id, building)
     return max(2.5, min(60.0, value))
 
 
@@ -370,6 +412,151 @@ def _point_in_ring(point, ring):
     return inside
 
 
+def _point_segment_distance(point, first, second):
+    dx = second[0] - first[0]
+    dz = second[1] - first[1]
+    length_squared = dx * dx + dz * dz
+    if length_squared == 0:
+        return math.hypot(point[0] - first[0], point[1] - first[1])
+    fraction = (
+        (point[0] - first[0]) * dx + (point[1] - first[1]) * dz
+    ) / length_squared
+    fraction = max(0.0, min(1.0, fraction))
+    nearest = (first[0] + fraction * dx, first[1] + fraction * dz)
+    return math.hypot(point[0] - nearest[0], point[1] - nearest[1])
+
+
+def _distance_to_ring(point, ring):
+    points = list(ring or [])
+    if len(points) > 1 and points[0] == points[-1]:
+        points.pop()
+    if len(points) < 2:
+        return math.inf
+    distance = math.inf
+    for index, first in enumerate(points):
+        second = points[(index + 1) % len(points)]
+        distance = min(distance, _point_segment_distance(point, first, second))
+    return distance
+
+
+def _line_cumulative(points):
+    cumulative = [0.0]
+    for first, second in zip(points, points[1:]):
+        cumulative.append(cumulative[-1] + math.hypot(
+            second[0] - first[0], second[1] - first[1]
+        ))
+    return cumulative
+
+
+def _point_at_distance(points, cumulative, distance):
+    if len(points) < 2:
+        return points[0] if points else None
+    index = bisect_right(cumulative, distance) - 1
+    index = max(0, min(index, len(points) - 2))
+    first = points[index]
+    second = points[index + 1]
+    length = cumulative[index + 1] - cumulative[index]
+    if length <= 0:
+        return second
+    fraction = (distance - cumulative[index]) / length
+    fraction = max(0.0, min(1.0, fraction))
+    return (
+        first[0] + fraction * (second[0] - first[0]),
+        first[1] + fraction * (second[1] - first[1]),
+    )
+
+
+def _sample_line(points, step=CANAL_SAMPLE_STEP):
+    """Sample at regular intervals while retaining every original vertex."""
+    points = _points(points)
+    if len(points) < 2:
+        return points
+    cumulative = _line_cumulative(points)
+    total = cumulative[-1]
+    if total <= 0:
+        return [points[0]]
+    positions = [0.0]
+    position = step
+    while position < total - 1e-9:
+        positions.append(position)
+        position += step
+    positions.extend(cumulative[1:])
+    positions.sort()
+    unique_positions = []
+    for position in positions:
+        if not unique_positions or abs(position - unique_positions[-1]) > 1e-9:
+            unique_positions.append(position)
+    return [
+        _point_at_distance(points, cumulative, position)
+        for position in unique_positions
+    ]
+
+
+def _offset_side(points, distance, side):
+    """Offset one side of a polyline, using a limited mitre at bends."""
+    normals = []
+    for first, second in zip(points, points[1:]):
+        dx = second[0] - first[0]
+        dz = second[1] - first[1]
+        length = math.hypot(dx, dz)
+        if length == 0:
+            continue
+        normals.append((-side * dz / length, side * dx / length))
+    if not normals:
+        return []
+    result = [
+        (
+            points[0][0] + normals[0][0] * distance,
+            points[0][1] + normals[0][1] * distance,
+        )
+    ]
+    for index in range(1, len(points) - 1):
+        previous = normals[index - 1]
+        following = normals[index]
+        denominator = 1.0 + previous[0] * following[0] + previous[1] * following[1]
+        mitre = None
+        if denominator > 1e-9:
+            scale = distance / denominator
+            candidate = (
+                points[index][0] + (previous[0] + following[0]) * scale,
+                points[index][1] + (previous[1] + following[1]) * scale,
+            )
+            if math.hypot(candidate[0] - points[index][0], candidate[1] - points[index][1]) <= 2.0 * distance + 1e-9:
+                mitre = candidate
+        if mitre is not None:
+            result.append(mitre)
+        else:
+            result.extend(
+                [
+                    (
+                        points[index][0] + previous[0] * distance,
+                        points[index][1] + previous[1] * distance,
+                    ),
+                    (
+                        points[index][0] + following[0] * distance,
+                        points[index][1] + following[1] * distance,
+                    ),
+                ]
+            )
+    result.append(
+        (
+            points[-1][0] + normals[-1][0] * distance,
+            points[-1][1] + normals[-1][1] * distance,
+        )
+    )
+    return _points(result)
+
+
+def _offset_line(points, half_width=CANAL_HALF_WIDTH):
+    """Make a square-ended ring around an open polyline."""
+    points = _points(points)
+    if len(points) < 2:
+        return []
+    left = _offset_side(points, half_width, 1)
+    right = _offset_side(points, half_width, -1)
+    return _points(left + list(reversed(right)))
+
+
 def _ring_inside(inner, outer):
     return bool(inner) and all(_point_in_ring(point, outer) for point in inner)
 
@@ -425,11 +612,87 @@ def _unique_ring_id(element_id, used_ids):
     return candidate
 
 
-def _buildings(elements):
-    result = []
+def _building_box(ring):
+    xs = [point[0] for point in ring]
+    zs = [point[1] for point in ring]
+    return min(xs), min(zs), max(xs), max(zs)
+
+
+def _box_cells(box):
+    xmin, zmin, xmax, zmax = box
+    cell_size = BUILDING_GRID_CELL_SIZE
+    return [
+        (x_cell, z_cell)
+        for x_cell in range(
+            math.floor(xmin / cell_size), math.floor(xmax / cell_size) + 1
+        )
+        for z_cell in range(
+            math.floor(zmin / cell_size), math.floor(zmax / cell_size) + 1
+        )
+    ]
+
+
+def _boxes_overlap(first, second):
+    return (
+        first[0] <= second[2]
+        and second[0] <= first[2]
+        and first[1] <= second[3]
+        and second[1] <= first[3]
+    )
+
+
+def _building_is_inside(inner, larger):
+    if not inner:
+        return False
+    for point in inner:
+        if not _point_in_ring(point, larger["outer"]):
+            return False
+        if any(_point_in_ring(point, hole) for hole in larger["holes"]):
+            return False
+    return True
+
+
+def _contained_building_indexes(candidates):
+    """Find contained buildings using a 50 m bounding-box grid."""
+    grid = {}
+    for index, candidate in enumerate(candidates):
+        if candidate["building"] == "roof":
+            continue
+        for cell in _box_cells(candidate["box"]):
+            grid.setdefault(cell, []).append(index)
+
+    removed = set()
+    compared = set()
+    for indices in grid.values():
+        for position, first_index in enumerate(indices):
+            for second_index in indices[position + 1 :]:
+                pair = tuple(sorted((first_index, second_index)))
+                if pair in compared:
+                    continue
+                compared.add(pair)
+                first = candidates[first_index]
+                second = candidates[second_index]
+                if first["source"] == second["source"]:
+                    continue
+                if not _boxes_overlap(first["box"], second["box"]):
+                    continue
+                if first["area"] > second["area"]:
+                    larger_index, smaller_index = first_index, second_index
+                elif second["area"] > first["area"]:
+                    larger_index, smaller_index = second_index, first_index
+                else:
+                    continue
+                if _building_is_inside(
+                    candidates[smaller_index]["outer"], candidates[larger_index]
+                ):
+                    removed.add(smaller_index)
+    return removed
+
+
+def _building_candidates(elements):
+    candidates = []
     seen = set()
-    used_ids = set()
-    for element in elements:
+    for source, element in enumerate(elements):
         if not isinstance(element, dict) or element.get("type") not in ("way", "relation"):
             continue
         tags = element.get("tags") or {}
@@ -455,31 +718,88 @@ def _buildings(elements):
             continue
         assignments = _assign_holes(outer_rings, inner_rings)
         for index, outer in enumerate(outer_rings):
-            if abs(signed_area(outer)) < 6.0 or not _valid_polygon(outer):
+            area = abs(signed_area(outer))
+            if area < 6.0 or not _valid_polygon(outer):
                 continue
-            if not _inside_bounds(_ring_center(outer)):
+            center = _ring_center(outer)
+            if not _inside_bounds(center):
                 continue
             output_ring = _rounded_ring(outer)
             if len(output_ring) < 3:
                 continue
-            holes = []
+            raw_holes = []
+            output_holes = []
             for inner in assignments[index]:
                 if not _valid_polygon(inner):
                     continue
+                raw_holes.append(inner)
                 output_inner = _rounded_ring(inner)
                 if len(output_inner) >= 3:
-                    holes.append(output_inner)
-            item = {
-                "id": _unique_ring_id(element_id, used_ids),
-                "p": output_ring,
-                "h": round(parse_height(tags, element_id), 1),
-                "k": building,
-            }
-            if tags.get("name"):
-                item["n"] = tags["name"]
-            if holes:
-                item["holes"] = holes
-            result.append(item)
+                    output_holes.append(output_inner)
+            candidates.append(
+                {
+                    "source": source,
+                    "element_id": element_id,
+                    "tags": tags,
+                    "building": building,
+                    "outer": outer,
+                    "holes": raw_holes,
+                    "output_ring": output_ring,
+                    "output_holes": output_holes,
+                    "area": area,
+                    "center": center,
+                    "box": _building_box(outer),
+                }
+            )
+    return candidates
+
+
+def _old_centre_base_height(candidate):
+    tags = candidate["tags"]
+    if tags.get("building") not in OLD_CENTRE_BUILDING_KINDS:
+        return None
+    if _parse_number(tags.get("height"), _HEIGHT_RE) is not None:
+        return None
+    if _parse_number(tags.get("building:levels"), _LEVELS_RE) is not None:
+        return None
+    if candidate["area"] < OLD_CENTRE_MIN_AREA - 1e-9:
+        return None
+    xmin, zmin, xmax, zmax = OLD_CENTRE_BOUNDS
+    x, z = candidate["center"]
+    if (
+        xmin - 1e-9 <= x <= xmax + 1e-9
+        and zmin - 1e-9 <= z <= zmax + 1e-9
+    ):
+        return OLD_CENTRE_BASE_HEIGHT
+    return None
+
+
+def _buildings(elements):
+    candidates = _building_candidates(elements)
+    removed = _contained_building_indexes(candidates)
+    result = []
+    used_ids = set()
+    for index, candidate in enumerate(candidates):
+        if index in removed:
+            continue
+        tags = candidate["tags"]
+        element_id = candidate["element_id"]
+        item = {
+            "id": _unique_ring_id(element_id, used_ids),
+            "p": candidate["output_ring"],
+            "h": round(
+                parse_height(
+                    tags, element_id, _old_centre_base_height(candidate)
+                ),
+                1,
+            ),
+            "k": candidate["building"],
+        }
+        if tags.get("name"):
+            item["n"] = tags["name"]
+        if candidate["output_holes"]:
+            item["holes"] = candidate["output_holes"]
+        result.append(item)
     return result
 
 
@@ -533,6 +853,8 @@ def _roads(elements):
             "covered"
         ) == "yes":
             item["t"] = 1
+        if element_id in UNDER_BUILDING_LANE_WAY_IDS:
+            item["t"] = 1
         result.append(item)
     return result
 
@@ -565,14 +887,18 @@ def _main_water(elements):
         if not isinstance(element, dict) or element.get("type") not in ("way", "relation"):
             continue
         tags = element.get("tags") or {}
-        if tags.get("natural") != "water":
+        is_dock = element.get("type") == "way" and tags.get("waterway") == "dock"
+        if tags.get("natural") != "water" and not is_dock:
             continue
         element_id = element.get("id")
-        if element_id in seen:
+        if element_id == EXCLUDED_LOCK_WAY_ID or element_id in seen:
             continue
         seen.add(element_id)
         if element.get("type") == "way":
-            outer_rings = stitch_rings([_project_geometry(element.get("geometry"))])
+            projected = _project_geometry(element.get("geometry"))
+            if is_dock and not _closed(projected):
+                continue
+            outer_rings = stitch_rings([projected])
             inner_rings = []
         else:
             outer_rings, inner_rings = _relation_rings(element)
@@ -584,6 +910,64 @@ def _main_water(elements):
             if record is not None:
                 result.append(record)
     return result
+
+
+def _water_rings(records):
+    for record in records or []:
+        if isinstance(record, dict):
+            rings = [record.get("p") or []]
+            rings.extend(record.get("holes") or [])
+        else:
+            rings = [record]
+        for ring in rings:
+            if ring:
+                yield ring
+
+
+def _point_in_water(point, records):
+    for record in records or []:
+        if isinstance(record, dict):
+            outer = record.get("p") or []
+            holes = record.get("holes") or []
+        else:
+            outer = record or []
+            holes = []
+        if _point_in_ring(point, outer) and not any(
+            _point_in_ring(point, hole) for hole in holes
+        ):
+            return True
+    return False
+
+
+def _canal_point_is_clear(point, other_water):
+    if _point_in_water(point, other_water):
+        return False
+    return all(
+        _distance_to_ring(point, ring) >= CANAL_CLEARANCE - 1e-9
+        for ring in _water_rings(other_water)
+    )
+
+
+def _longest_clear_run(points, other_water):
+    runs = []
+    current = []
+    for point in _sample_line(points):
+        if _canal_point_is_clear(point, other_water):
+            current.append(point)
+        elif current:
+            runs.append(current)
+            current = []
+    if current:
+        runs.append(current)
+    if not runs:
+        return []
+    return max(
+        runs,
+        key=lambda run: (
+            _line_cumulative(run)[-1] if len(run) > 1 else 0.0,
+            len(run),
+        ),
+    )
 
 
 def _tidal_water(elements):
@@ -624,6 +1008,58 @@ def _tidal_water(elements):
     return [record] if record is not None else []
 
 
+def _canal_chains(elements):
+    lines = []
+    seen = set()
+    for element in elements:
+        if not isinstance(element, dict) or element.get("type") != "way":
+            continue
+        tags = element.get("tags") or {}
+        if tags.get("waterway") != "canal" or tags.get("name") != "Park Canal":
+            continue
+        element_id = element.get("id")
+        if element_id == EXCLUDED_LOCK_WAY_ID or element_id in seen:
+            continue
+        seen.add(element_id)
+        points = _project_geometry(element.get("geometry"))
+        if len(points) >= 2 and not _closed(points):
+            lines.append(points)
+    return _join_open_lines(lines)
+
+
+def _simplify_canal_line(points):
+    """Keep endpoints and samples that deviate from their neighbours' line."""
+    points = _points(points)
+    if len(points) <= 2:
+        return points
+    simplified = [points[0]]
+    for index in range(1, len(points) - 1):
+        if _point_segment_distance(
+            points[index], points[index - 1], points[index + 1]
+        ) > 0.01:
+            simplified.append(points[index])
+    simplified.append(points[-1])
+    return simplified
+
+
+def _canal_water(elements, other_water):
+    result = []
+    water = list(other_water or [])
+    for chain in _canal_chains(elements):
+        clear_line = _longest_clear_run(chain, water)
+        if len(clear_line) < 2:
+            continue
+        record = _water_record(
+            _offset_line(_simplify_canal_line(clear_line)), []
+        )
+        if record is None:
+            continue
+        result.append(record)
+        # Later canals must also keep clear of an accepted canal.
+        water.append(record)
+    return result
+
+
 def _green_kind(tags):
     if tags.get("leisure") == "park":
         return "park"
@@ -659,7 +1095,7 @@ def _greens(file_groups):
     return result
 
 
-def _trees(elements):
+def _trees(elements, water=None):
     result = []
     seen = set()
     for element in elements:
@@ -680,8 +1116,70 @@ def _trees(elements):
             point = project(lat, lon)
         except (TypeError, ValueError):
             continue
+        if not _inside_bounds(point) or _point_in_water(point, water):
+            continue
         result.append(_rounded_point(point))
     return result
+
+
+def _resample_line(points, count):
+    points = _points(points)
+    if not points:
+        return []
+    if len(points) == 1:
+        return [points[0] for unused in range(count)]
+    cumulative = _line_cumulative(points)
+    total = cumulative[-1]
+    if total <= 0:
+        return [points[0] for unused in range(count)]
+    return [
+        _point_at_distance(points, cumulative, total * index / (count - 1))
+        for index in range(count)
+    ]
+
+
+def _wall_centre_line(points):
+    """Replace a closed wall outline by averages of its two resampled sides."""
+    outline = _ring_without_closure(_points(points))
+    if len(outline) < 3:
+        return []
+    farthest = None
+    for first_index in range(len(outline)):
+        for second_index in range(first_index + 1, len(outline)):
+            first = outline[first_index]
+            second = outline[second_index]
+            distance = math.hypot(first[0] - second[0], first[1] - second[1])
+            if farthest is None or distance > farthest[0]:
+                farthest = (distance, first_index, second_index)
+    if farthest is None:
+        return []
+    unused_distance, first_index, second_index = farthest
+
+    first_side = []
+    index = first_index
+    while True:
+        first_side.append(outline[index])
+        if index == second_index:
+            break
+        index = (index + 1) % len(outline)
+    second_side = []
+    index = second_index
+    while True:
+        second_side.append(outline[index])
+        if index == first_index:
+            break
+        index = (index + 1) % len(outline)
+    second_side.reverse()
+
+    first_side = _resample_line(first_side, WALL_CENTRE_LINE_POINT_COUNT)
+    second_side = _resample_line(second_side, WALL_CENTRE_LINE_POINT_COUNT)
+    return [
+        (
+            (first[0] + second[0]) / 2.0,
+            (first[1] + second[1]) / 2.0,
+        )
+        for first, second in zip(first_side, second_side)
+    ]
 
 
 def _walls(elements):
@@ -700,6 +1198,8 @@ def _walls(elements):
             continue
         seen.add(element_id)
         points = _project_geometry(element.get("geometry"))
+        if element_id == CITY_WALL_OUTLINE_WAY_ID:
+            points = _wall_centre_line(points)
         if len(points) >= 2:
             # Unlike polygon rings, closed wall lines retain their last point.
             result.append({"p": _rounded_line(points)})
@@ -714,17 +1214,48 @@ def _load_elements(path):
             data = json.load(handle)
     except FileNotFoundError:
         raise FileNotFoundError("Missing input file: {}".format(path))
-    return data.get("elements", [])
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise ValueError("Invalid JSON in input file {}: {}".format(path, error))
+    if not isinstance(data, dict):
+        raise ValueError("Invalid input file {}: expected a JSON object".format(path))
+    elements = data.get("elements")
+    if not isinstance(elements, list) or not elements:
+        raise ValueError(
+            "Invalid input file {}: expected a non-empty elements list".format(path)
+        )
+    for element in elements:
+        if not isinstance(element, dict):
+            raise ValueError(
+                "Invalid input file {}: elements must be objects".format(path)
+            )
+        for key, expected_type in (
+            ("tags", dict),
+            ("geometry", list),
+            ("members", list),
+        ):
+            value = element.get(key)
+            if value is not None and not isinstance(value, expected_type):
+                raise ValueError(
+                    "Invalid input file {}: element {} must be {}".format(
+                        path, key, expected_type.__name__
+                    )
+                )
+    return elements
 
 
 def build_city(root=None):
     base = Path(root) if root is not None else Path(__file__).resolve().parent.parent
-    main_elements = _load_elements(base / "data" / "raw" / "osm-main.json")
-    extra_elements = _load_elements(base / "data" / "raw" / "osm-extra.json")
+    try:
+        main_elements = _load_elements(base / "data" / "raw" / "osm-main.json")
+        extra_elements = _load_elements(base / "data" / "raw" / "osm-extra.json")
+    except (FileNotFoundError, ValueError) as error:
+        print(str(error), file=sys.stderr)
+        return 1
 
     water = _main_water(main_elements)
     tidal = _tidal_water(extra_elements)
     water.extend(tidal)
+    water.extend(_canal_water(main_elements, water))
     city = {
         "origin": {"lat": LAT0, "lon": LON0},
         "bounds": list(BOUNDS),
@@ -733,7 +1264,7 @@ def build_city(root=None):
         "roads": _roads(main_elements),
         "water": water,
         "greens": _greens((main_elements, extra_elements)),
-        "trees": _trees(extra_elements),
+        "trees": _trees(extra_elements, water),
         "walls": _walls(main_elements),
     }
     output = base / "data" / "city.json"
@@ -743,11 +1274,9 @@ def build_city(root=None):
     return city
 
 
-def main():
-    try:
-        city = build_city()
-    except FileNotFoundError as error:
-        print(str(error), file=sys.stderr)
+def main(root=None):
+    city = build_city(root)
+    if city == 1:
         return 1
     for category in ("buildings", "roads", "water", "greens", "trees", "walls"):
         print("{}: {}".format(category, len(city[category])))
