@@ -1,5 +1,5 @@
 import { test, eq, ok, near, done } from './harness.mjs';
-import { createStreets, placeOn, createTalk } from '../src/npc-logic.js';
+import { createStreets, placeOn, stepAside, createTalk } from '../src/npc-logic.js';
 
 const PI = Math.PI;
 
@@ -447,6 +447,117 @@ test('people without a seen field count as seen', () => {
   const asked = createTalk(talkLines(), seeded());
   ok(asked.ask([unmarked], 0, 0, null));
   eq(asked.speaker, 'unmarked');
+});
+
+test('stepAside ignores people who are not in the way', () => {
+  const me = person('me');
+  const out = {};
+  const scenarios = [
+    [person('far', 3)],
+    [person('behind', -1)],
+    [person('side', 0, 0.9)],
+    [{ ...person('hidden', 1), placed: false }],
+    []
+  ];
+  for (const others of scenarios) {
+    const result = stepAside(me, 1, 0, [me, ...others], out);
+    ok(result === out);
+    eq(out, { x: 1, z: 0 });
+  }
+});
+
+test('stepAside turns to the correct side, including on a slanted path', () => {
+  const me = person('me');
+  const out = {};
+  stepAside(me, 1, 0, [me, person('other', 1)], out);
+  ok(out.z > 0, 'a head-on person should be passed on the right');
+
+  stepAside(me, 1, 0, [me, person('other', 1, 0.3)], out);
+  ok(out.z < 0, 'a person on the right should be passed on the left');
+
+  stepAside(me, 1, 0, [me, person('other', 1, -0.3)], out);
+  ok(out.z > 0, 'a person on the left should be passed on the right');
+
+  const slanted = person('slanted');
+  stepAside(slanted, 0.6, 0.8, [slanted, person('other', 0.6, 0.8)], out);
+  ok(out.z * 0.6 - out.x * 0.8 > 0, 'the slanted path should turn right');
+  near(Math.hypot(out.x, out.z), 1);
+});
+
+test('stepAside lets only the nearest person in the way decide', () => {
+  const me = person('me');
+  const out = {};
+  const nearOnRight = person('near', 1, 0.3);
+  const farOnLine = person('far', 2);
+  stepAside(me, 1, 0, [me, farOnLine, nearOnRight], out);
+  ok(out.z < 0, 'the nearer person on the right should turn the walker left');
+});
+
+test('stepAside stays finite and normalized for people at the same place', () => {
+  const me = person('me');
+  const other = person('other');
+  const out = {};
+  stepAside(me, 0.6, 0.8, [me, other], out);
+  ok(Number.isFinite(out.x) && Number.isFinite(out.z));
+  near(Math.hypot(out.x, out.z), 1);
+});
+
+function walkingPerson(id, x, z, speed, vx, vz) {
+  const result = person(id, x, z);
+  const velocity = Math.hypot(vx, vz);
+  const lead = velocity === 0 ? 0 : 8 / velocity;
+  result.speed = speed;
+  result.target = { x: x + vx * lead, z: z + vz * lead, vx, vz };
+  return result;
+}
+
+function simulateWalk(people, minimum) {
+  const out = {};
+  let closest = Infinity;
+  for (let step = 0; step < 25 * 60; step++) {
+    for (const current of people) {
+      current.target.x += current.target.vx / 60;
+      current.target.z += current.target.vz / 60;
+    }
+    for (const current of people) {
+      const dx = current.target.x - current.x;
+      const dz = current.target.z - current.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance === 0) continue;
+      stepAside(current, dx / distance, dz / distance, people, out);
+      const amount = Math.min(distance, current.speed * 1.6 / 60);
+      current.x += out.x * amount;
+      current.z += out.z * amount;
+    }
+    for (let i = 0; i < people.length; i++) {
+      for (let j = i + 1; j < people.length; j++) {
+        closest = Math.min(closest, Math.hypot(
+          people[i].x - people[j].x, people[i].z - people[j].z));
+      }
+    }
+  }
+  ok(closest >= minimum, `smallest distance was ${closest}, expected at least ${minimum}`);
+  for (const current of people) {
+    const distance = Math.hypot(current.target.x - current.x, current.target.z - current.z);
+    ok(distance < 0.05, `${current.id} finished ${distance} m from its target`);
+  }
+}
+
+test('walkers step around each other and still reach their targets', () => {
+  simulateWalk([
+    walkingPerson('a', 0, 0, 1.2, 1.2, 0),
+    walkingPerson('b', 12, 0, 1.2, -1.2, 0)
+  ], 0.5);
+
+  simulateWalk([
+    walkingPerson('a', 0, 0, 1.4, 1.4, 0),
+    walkingPerson('b', 3, 0, 1.0, 1.0, 0)
+  ], 0.5);
+
+  simulateWalk([
+    walkingPerson('a', 0, 0, 1.2, 1.2, 0),
+    walkingPerson('b', 8, 0, 0, 0, 0)
+  ], 0.45);
 });
 
 done();

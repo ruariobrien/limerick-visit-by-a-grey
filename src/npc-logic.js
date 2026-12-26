@@ -316,6 +316,37 @@ export function placeOn(streets, walk, out) {
   return out;
 }
 
+export function stepAside(person, ux, uz, people, out) {
+  let nearestDistance = Infinity;
+  let nearestLat = 0;
+  for (let i = 0; i < people.length; i++) {
+    const other = people[i];
+    if (other === person || other.placed === false) continue;
+    const rx = other.x - person.x;
+    const rz = other.z - person.z;
+    const distance = Math.hypot(rx, rz);
+    const ahead = rx * ux + rz * uz;
+    const lat = rz * ux - rx * uz;
+    if (distance < 3 && ahead > -0.1 && Math.abs(lat) < 0.8 &&
+        distance < nearestDistance) {
+      nearestDistance = distance;
+      nearestLat = lat;
+    }
+  }
+  if (nearestDistance === Infinity) {
+    out.x = ux;
+    out.z = uz;
+    return out;
+  }
+  const push = 4 * (1 - nearestDistance / 3) * (nearestLat > 0.02 ? -1 : 1);
+  const x = ux - uz * push;
+  const z = uz + ux * push;
+  const length = Math.hypot(x, z);
+  out.x = x / length;
+  out.z = z / length;
+  return out;
+}
+
 function shuffled(list, random) {
   const result = [...list];
   for (let i = result.length - 1; i > 0; i--) {

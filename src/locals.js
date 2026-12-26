@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createStreets, placeOn, createTalk } from './npc-logic.js';
+import { createStreets, placeOn, stepAside, createTalk } from './npc-logic.js';
 import { randomLook, createPerson } from './person.js';
 import { wrapAngle } from './motion.js';
 import { createSpeechBubble } from './speech-bubble.js';
@@ -55,6 +55,7 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
   }
   const talkPeople = people.slice(), emptyPeople = [];
   const candidate = { x: 0, z: 0, yaw: 0 };
+  const aside = { x: 0, z: 0 };
   const viewMatrix = new THREE.Matrix4(), viewFrustum = new THREE.Frustum();
   const viewSphere = new THREE.Sphere(), projection = new THREE.Vector3();
   let now = 0, initialized = false, placementCursor = 0;
@@ -275,7 +276,8 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
           wantsToWalk = true;
           const amount = Math.min(distance, person.speed * 1.6 * dt, MAX_STEP);
           const oldX = person.x, oldZ = person.z;
-          const moved = world.move(oldX, oldZ, dx / distance * amount, dz / distance * amount, RADIUS);
+          const direction = stepAside(person, dx / distance, dz / distance, people, aside);
+          const moved = world.move(oldX, oldZ, direction.x * amount, direction.z * amount, RADIUS);
           if (!alienBlocks(oldX, oldZ, moved.x, moved.z, currentX, currentZ)) {
             person.x = moved.x; person.z = moved.z;
             movedDistance = Math.hypot(person.x - oldX, person.z - oldZ);
