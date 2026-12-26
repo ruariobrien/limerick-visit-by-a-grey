@@ -404,4 +404,49 @@ test('one-line lists and a very long frame are safe', () => {
   eq(longFrame.text, null);
 });
 
+test('unseen people neither start automatically nor consume asked lines', () => {
+  const talk = createTalk(talkLines(['hello'], ['first', 'second']), () => 0.99);
+  const hidden = person('hidden', 3);
+  hidden.seen = false;
+  talk.update(0, [hidden], 0, 0, null);
+  eq(talk.speaker, null);
+  eq(talk.ask([hidden], 0, 0, null), false);
+  hidden.seen = true;
+  ok(talk.ask([hidden], 0, 0, null));
+  eq(talk.text, 'first');
+});
+
+test('ask chooses a visible person instead of a nearer unseen person', () => {
+  const near = person('near', 1);
+  near.seen = false;
+  const far = person('far', 4);
+  far.seen = true;
+  const talk = createTalk(talkLines(), seeded());
+  ok(talk.ask([near, far], 0, 0, null));
+  eq(talk.speaker, 'far');
+});
+
+test('an unseen person continues an existing talk', () => {
+  const talk = createTalk(talkLines(['hello']), seeded());
+  const speaking = person('speaker', 3);
+  speaking.seen = true;
+  talk.update(0, [speaking], 0, 0, null);
+  eq(talk.speaker, 'speaker');
+  speaking.seen = false;
+  talk.update(1, [speaking], 0, 0, null);
+  eq(talk.speaker, 'speaker');
+  eq(talk.text, 'hello');
+});
+
+test('people without a seen field count as seen', () => {
+  const unmarked = person('unmarked', 3);
+  const automatic = createTalk(talkLines(), seeded());
+  automatic.update(0, [unmarked], 0, 0, null);
+  eq(automatic.speaker, 'unmarked');
+
+  const asked = createTalk(talkLines(), seeded());
+  ok(asked.ask([unmarked], 0, 0, null));
+  eq(asked.speaker, 'unmarked');
+});
+
 done();

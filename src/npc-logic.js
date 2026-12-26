@@ -420,7 +420,7 @@ export function createTalk(lines, random) {
   function startAutomatic(people, x, z, siteId) {
     if (speaker !== null || now - lastEnded < 1.5) return false;
     const person = nearest(people, x, z, candidate =>
-      now - (lastTalked.get(candidate.id) ?? -Infinity) >= 25, 7);
+      candidate.seen !== false && now - (lastTalked.get(candidate.id) ?? -Infinity) >= 25, 7);
     return person ? begin(person, automaticLine(siteId)) : false;
   }
 
@@ -439,7 +439,7 @@ export function createTalk(lines, random) {
   }
 
   function ask(people, x, z, siteId) {
-    const person = nearest(people, x, z, null, 4.5);
+    const person = nearest(people, x, z, candidate => candidate.seen !== false, 4.5);
     if (!person) return false;
     const line = takeLine(chat, random);
     if (line === null) return false;

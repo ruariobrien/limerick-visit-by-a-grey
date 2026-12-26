@@ -45,8 +45,17 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
 
   const start = readStart(saucer.exit);
   const input = createInput(element);
+  let locals = null;
+  // The alien walks round people as well as walls.
+  const playerWorld = {
+    ...world,
+    move(x, z, dx, dz, r) {
+      const to = world.move(x, z, dx, dz, r);
+      return locals === null ? to : locals.keepApart({ x, z }, to, r);
+    }
+  };
   const player = createPlayer({
-    world,
+    world: playerWorld,
     input,
     x: start ? start.x : saucer.exit.x,
     z: start ? start.z : saucer.exit.z,
@@ -91,7 +100,7 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   const markers = createSiteMarkers(markerSites, groundAt);
   markers.group.visible = false;
   scene.add(markers.group);
-  const locals = createLocals({ scene, camera, world, roads, lines, groundAt });
+  locals = createLocals({ scene, camera, world, roads, lines, groundAt });
 
   function updateGuidance(dt) {
     const playing = state === 'playing';

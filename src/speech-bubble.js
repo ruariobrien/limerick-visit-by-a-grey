@@ -141,5 +141,13 @@ export function createSpeechBubble() {
     element.hidden = false;
   }
 
-  return { element, update, reset };
+  return {
+    element,
+    update,
+    reset,
+    // The part of the window that is free of the compass and the history panel.
+    get room() {
+      return { left: Math.ceil(margin), top: Math.ceil(topLimit), right: rightLimit, bottom: bottomLimit };
+    }
+  };
 }

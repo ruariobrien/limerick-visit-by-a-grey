@@ -5,6 +5,7 @@ import { wrapAngle } from './motion.js';
 import { createSpeechBubble } from './speech-bubble.js';
 
 const COUNT = 30, RADIUS = 0.3, MAX_STEP = 0.1;
+const APART = 0.6, FAR = 95, TOO_FAR = 170;
 const GESTURES = ['startle', 'wave', 'scratch'];
 
 function turnToward(current, target, amount) {
@@ -71,22 +72,51 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
     person.stuckTime = person.progress = 0;
   }
 
+  function aimView() {
+    camera.updateMatrixWorld();
+    viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    viewFrustum.setFromProjectionMatrix(viewMatrix);
+  }
+
+  // In the picture, and no building in between.
+  function canSee(x, y, z, height) {
+    viewSphere.center.set(x, y + height * 0.5, z);
+    viewSphere.radius = height * 0.5 + 0.75;
+    if (!viewFrustum.intersectsSphere(viewSphere)) return false;
+    const dx = x - camera.position.x, dz = z - camera.position.z;
+    const steps = Math.ceil(Math.hypot(dx, dz) / 1.5);
+    for (let i = 1; i < steps; i++) {
+      if (world.inSolid(camera.position.x + dx * i / steps, camera.position.z + dz * i / steps)) return false;
+    }
+    return true;
+  }
+
   function refreshTalkPeople() {
     talkPeople.length = 0;
-    for (let i = 0; i < people.length; i++) if (people[i].placed) talkPeople.push(people[i]);
+    for (let i = 0; i < people.length; i++) {
+      const person = people[i];
+      if (!person.placed) continue;
+      person.seen = Math.hypot(person.x - currentX, person.z - currentZ) <= 12 &&
+        canSee(person.x, person.y, person.z, person.headHeight);
+      talkPeople.push(person);
+    }
   }
 
   function place(person, allowVisible) {
     unplace(person);
-    if (!allowVisible) {
-      camera.updateMatrixWorld();
-      viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-      viewFrustum.setFromProjectionMatrix(viewMatrix);
-    }
     for (let attempt = 0; attempt < 5; attempt++) {
-      const walk = streets.near(currentX, currentZ, allowVisible ? 12 : 25, 80, random);
+      const walk = streets.near(currentX, currentZ, allowVisible ? 12 : 25, allowVisible ? 80 : 110, random);
       if (walk === null) return false;
       placeOn(streets, walk, candidate);
+      const towardX = currentX - candidate.x;
+      const towardZ = currentZ - candidate.z;
+      const walkingX = -Math.sin(candidate.yaw);
+      const walkingZ = -Math.cos(candidate.yaw);
+      if (towardX * walkingX + towardZ * walkingZ <= 0 && random() < 0.8) {
+        walk.direction *= -1;
+        walk.side *= -1;
+        placeOn(streets, walk, candidate);
+      }
       const distance = Math.hypot(candidate.x - currentX, candidate.z - currentZ);
       if (!world.canStand(candidate.x, candidate.z, RADIUS) || distance < 1.2) continue;
       const groundY = groundAt(candidate.x, candidate.z);
@@ -100,20 +130,7 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
         }
       }
       if (!clear) continue;
-      if (!allowVisible && distance <= 60) {
-        viewSphere.center.set(candidate.x, groundY + person.headHeight * 0.5, candidate.z);
-        viewSphere.radius = person.headHeight * 0.5 + 0.75;
-        if (viewFrustum.intersectsSphere(viewSphere)) continue;
-      }
-      const towardX = currentX - candidate.x;
-      const towardZ = currentZ - candidate.z;
-      const walkingX = -Math.sin(candidate.yaw);
-      const walkingZ = -Math.cos(candidate.yaw);
-      if (towardX * walkingX + towardZ * walkingZ <= 0 && random() < 0.8) {
-        walk.direction *= -1;
-        walk.side *= -1;
-        placeOn(streets, walk, candidate);
-      }
+      if (!allowVisible && canSee(candidate.x, groundY, candidate.z, person.headHeight)) continue;
       person.walk = walk;
       person.x = candidate.x;
       person.y = groundY;
@@ -136,7 +153,10 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
   function markFarPeople() {
     for (let i = 0; i < people.length; i++) {
       const person = people[i];
-      if (person.placed && Math.hypot(person.x - currentX, person.z - currentZ) > 95) unplace(person);
+      if (!person.placed) continue;
+      const distance = Math.hypot(person.x - currentX, person.z - currentZ);
+      if (distance > TOO_FAR ||
+          (distance > FAR && !canSee(person.x, person.y, person.z, person.headHeight))) unplace(person);
     }
   }
 
@@ -165,15 +185,17 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
       hintWidth = hint.offsetWidth;
       hintHeight = hint.offsetHeight;
     }
-    const left = Math.min(Math.max(Math.round(x - hintWidth / 2), 12),
-      Math.max(12, Math.floor(window.innerWidth - hintWidth - 12)));
-    const top = Math.min(Math.max(Math.round(y - hintHeight - 8), 12),
-      Math.max(12, Math.floor(window.innerHeight - hintHeight - 12)));
+    const room = bubble.room;
+    const right = Math.floor(room.right - hintWidth), bottom = Math.floor(room.bottom - hintHeight);
+    if (right < room.left || bottom < room.top) { hint.hidden = true; return; }
+    const left = Math.min(Math.max(Math.round(x - hintWidth / 2), room.left), right);
+    const top = Math.min(Math.max(Math.round(y - hintHeight - 8), room.top), bottom);
     hint.style.transform = `translate(${left}px, ${top}px)`;
   }
 
   function ask() {
     if (!active || worldView) return false;
+    aimView();
     refreshTalkPeople();
     const result = talk.ask(talkPeople, currentX, currentZ, currentSite);
     if (result) {
@@ -198,7 +220,8 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
       lastX = x; lastZ = z;
       return;
     }
-    const teleported = initialized && Math.hypot(x - lastX, z - lastZ) > 20;
+    const teleported = initialized && Math.hypot(x - lastX, z - lastZ) > 2;
+    aimView();
     const bulk = !initialized || teleported || becameActive;
     if (bulk) {
       for (let i = 0; i < people.length; i++) unplace(people[i]);
@@ -232,7 +255,7 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
       if (!person.placed) continue;
       let alienDistance = Math.hypot(person.x - currentX, person.z - currentZ);
       const isSpeaker = person === speaker;
-      let movedDistance = 0, wantsToWalk = false, blockedByAlien = false;
+      let movedDistance = 0, wantsToWalk = false;
       if (!isSpeaker && alienDistance >= 1.2 && person.walk !== null) {
         let dx = person.target.x - person.x, dz = person.target.z - person.z;
         let distance = Math.hypot(dx, dz);
@@ -260,7 +283,7 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
               const travelYaw = Math.atan2(-(person.x - oldX), -(person.z - oldZ));
               person.yaw = turnToward(person.yaw, travelYaw, 5 * dt);
             }
-          } else blockedByAlien = true;
+          }
         }
       }
       if (isSpeaker) {
@@ -268,12 +291,13 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
         person.yaw = turnToward(person.yaw, lookYaw, 5 * dt);
       }
 
-      if (!isSpeaker && wantsToWalk && !blockedByAlien && person.placed) {
+      if (!isSpeaker && wantsToWalk && person.placed) {
         person.stuckTime += dt;
         person.progress += movedDistance;
         if (person.stuckTime >= 2) {
           if (person.progress < 0.3) {
-            if (person.lastStuck >= 0 && now - person.lastStuck <= 10) {
+            if (person.lastStuck >= 0 && now - person.lastStuck <= 10 &&
+                !canSee(person.x, person.y, person.z, person.headHeight)) {
               unplace(person);
               place(person, false);
               continue;
@@ -307,7 +331,7 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
     if (active && !worldView && speaker === null) {
       for (let i = 0; i < people.length; i++) {
         const person = people[i];
-        if (!person.placed) continue;
+        if (!person.placed || !person.seen) continue;
         const distance = Math.hypot(person.x - currentX, person.z - currentZ);
         if (distance <= 4.5 && distance < nearestDistance) { nearest = person; nearestDistance = distance; }
       }
@@ -315,5 +339,26 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
     updateHint(nearest);
   }
 
-  return { group, people, talk, bubble, hint, update, ask };
+  // Slides the alien round people. `from` is where it stood, `to` where it wants to go.
+  function keepApart(from, to, radius) {
+    if (!active) return to;
+    let result = to;
+    for (let i = 0; i < people.length; i++) {
+      const person = people[i];
+      if (!person.placed) continue;
+      const dx = result.x - person.x, dz = result.z - person.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance >= APART) continue;
+      const before = Math.hypot(from.x - person.x, from.z - person.z);
+      if (distance > 0) {
+        const push = (APART - distance) / distance;
+        result = world.move(result.x, result.z, dx * push, dz * push, radius);
+      }
+      const after = Math.hypot(result.x - person.x, result.z - person.z);
+      if (after < APART - 0.01 && after < before) return from;
+    }
+    return result;
+  }
+
+  return { group, people, talk, bubble, hint, update, ask, keepApart };
 }
