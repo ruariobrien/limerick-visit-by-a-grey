@@ -5,9 +5,9 @@ import {
 } from './classic-kit.js';
 import { addBox } from './stone-kit.js';
 
-const STONE = new THREE.Color().setRGB(0.60, 0.61, 0.58);
-const TRIM = new THREE.Color().setRGB(0.74, 0.75, 0.71);
-const GROOVE = new THREE.Color().setRGB(0.44, 0.45, 0.43);
+const STONE = new THREE.Color().setRGB(0.42, 0.41, 0.37);
+const TRIM = new THREE.Color().setRGB(0.55, 0.54, 0.49);
+const GROOVE = new THREE.Color().setRGB(0.29, 0.28, 0.25);
 const BARS = new THREE.Color().setRGB(0.9, 0.9, 0.87);
 const ROOF = new THREE.Color().setRGB(1, 1.05, 1.1);
 const DOOR = new THREE.Color(0x1d3a30);

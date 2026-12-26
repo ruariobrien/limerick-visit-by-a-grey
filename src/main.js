@@ -8,6 +8,7 @@ import { createAlien } from './alien.js';
 import { createCollision } from './collision.js';
 import { cityWallPieces } from './city-walls.js';
 import { createGame } from './game.js';
+import { MONUMENT_SOLIDS } from './monuments.js';
 
 const DEFAULT_CAMERA_POSITION = new THREE.Vector3(-8, 30, -120);
 const DEFAULT_LOOK_AT = new THREE.Vector3(0, 0, 0);
@@ -172,6 +173,7 @@ async function main() {
 
   const world = createCollision(cityData, [
     ...castle.solids,
+    ...MONUMENT_SOLIDS,
     ...saucer.solids,
     ...cityWallPieces(cityData)
   ]);
