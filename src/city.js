@@ -7,6 +7,7 @@ import { buildStMarys } from './st-marys.js';
 import { buildStJohns } from './st-johns.js';
 import { buildHuntMuseum } from './hunt-museum.js';
 import { buildMonuments } from './monuments.js';
+import { buildBridgeArches } from './bridge-arches.js';
 import { orderGroundLayers } from './ground-layers.js';
 
 // These buildings have their own model; collision still uses the city outlines.
@@ -23,6 +24,7 @@ export function buildCity(city) {
   group.add(buildStJohns());
   group.add(buildHuntMuseum());
   group.add(buildMonuments());
+  group.add(buildBridgeArches());
   orderGroundLayers(group);
   return group;
 }
