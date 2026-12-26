@@ -342,13 +342,13 @@ export function createAlienBody() {
   for (const side of [-1, 1]) {
     const matrix = eyeMatrix(side);
     eyeParts.push(bakedGeometry(eyeBase, matrix));
-    const lid = eyeBase.clone().scale(1.12, 1.12, 1.12);
+    const lid = eyeBase.clone().scale(1.2, 1.2, 1.2);
     lidParts.push(bakedGeometry(lid, matrix));
 
     const localHighlight = new THREE.Matrix4().compose(
-      new THREE.Vector3(-side * 0.012, 0.010, -0.023),
+      new THREE.Vector3(-side * 0.012, 0.010, -0.0255),
       new THREE.Quaternion(),
-      new THREE.Vector3(0.007, 0.005, 0.003)
+      new THREE.Vector3(0.007, 0.005, 0.0015)
     );
     const highlightMatrix = matrix.clone().multiply(localHighlight);
     highlightParts.push(bakedGeometry(
@@ -400,7 +400,7 @@ export function createAlienBody() {
     const label = side < 0 ? 'left' : 'right';
     const shoulder = new THREE.Group();
     shoulder.name = `${label}-shoulder`;
-    shoulder.position.set(side * 0.135, 0.98 - 0.70, 0);
+    shoulder.position.set(side * 0.120, 0.98 - 0.70, 0);
     chest.add(shoulder);
 
     const elbow = new THREE.Group();

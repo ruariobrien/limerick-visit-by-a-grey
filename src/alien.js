@@ -163,7 +163,7 @@ export function createAlien() {
       phase = (phase + (phaseStep % 1)) % 1;
     }
 
-    const sine = Math.sin(TAU * phase);
+    const cosine = Math.cos(TAU * phase);
     leg(phase, gaitState, FLIGHT_HEIGHT, leftLegPose);
     leg(phase + LEG_PHASE_OFFSET, gaitState, FLIGHT_HEIGHT, rightLegPose);
 
@@ -179,7 +179,7 @@ export function createAlien() {
 
     const armAmplitude = blendPose(0, 0.4, 0.8, walkWeight, runWeight);
     const elbowAngle = blendPose(0.15, 0.25, 1.2, walkWeight, runWeight);
-    const armSwing = armAmplitude * sine;
+    const armSwing = armAmplitude * cosine;
     // Arms oppose the leg on the same side. The z rotation holds each arm
     // outward without changing the x-axis swing sign convention.
     joints.left.shoulder.rotation.x = -armSwing;
@@ -191,7 +191,7 @@ export function createAlien() {
 
     const chestLean = blendPose(0, 0.03, 0.2, walkWeight, runWeight);
     const chestTwistAmplitude = blendPose(0, 0.04, 0.08, walkWeight, runWeight);
-    const chestTwist = chestTwistAmplitude * sine;
+    const chestTwist = chestTwistAmplitude * cosine;
     joints.chest.rotation.x = -chestLean;
     joints.chest.rotation.y = chestTwist;
     joints.chest.rotation.z = 0;
