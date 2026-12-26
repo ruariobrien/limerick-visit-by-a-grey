@@ -12,6 +12,8 @@ import { MONUMENT_SOLIDS } from './monuments.js';
 import { MARKET_SOLIDS } from './milk-market.js';
 import { PARK_SOLIDS } from './peoples-park.js';
 import { heightAt, stepRoads, stepRailings } from './river-steps-logic.js';
+import { createTerrain } from './terrain-logic.js';
+import { drape } from './drape.js';
 
 const DEFAULT_CAMERA_POSITION = new THREE.Vector3(-8, 30, -120);
 const DEFAULT_LOOK_AT = new THREE.Vector3(0, 0, 0);
@@ -150,11 +152,21 @@ async function main() {
     throw new Error('Dialogue data is not a valid lines object.');
   }
 
+  setLoading('Loading the hills…');
+  const terrainResponse = await fetch('./data/terrain.json');
+  if (!terrainResponse.ok) throw new Error(`Terrain data could not be loaded (HTTP ${terrainResponse.status}).`);
+  const terrain = createTerrain(await terrainResponse.json());
+
+  function groundAt(x, z) {
+    return heightAt(x, z) + terrain.heightAt(x, z);
+  }
+
   setLoading('Building the city…');
   await waitForTwoFrames();
   const city = buildCity(cityData);
   scene.add(city);
   makeGroundWet(city);
+  window.__game.drape = drape(city, terrain);
 
   const castle = buildCastle();
   scene.add(castle.group);
@@ -198,7 +210,7 @@ async function main() {
       alien,
       sites,
       bounds: cityData.bounds,
-      groundAt: heightAt,
+      groundAt,
       lines,
       roads: cityData.roads
     });
@@ -228,7 +240,7 @@ async function main() {
       if (game) game.update(dt);
       else saucer.update(dt);
       environment.update(dt, game ? game.focus : view.target);
-      rain.update(dt, camera.position);
+      rain.update(dt, camera.position, groundAt);
       renderer.render(scene, camera);
 
       if (firstFrame) {

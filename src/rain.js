@@ -70,6 +70,7 @@ const RAIN_FRAGMENT_SHADER = `
 const SPLASH_VERTEX_SHADER = `
   uniform float uTime;
   uniform vec3 uCameraPosition;
+  uniform vec3 uGround;
   attribute float aSeed;
   attribute float aPhase;
   attribute vec2 aBirthCamera;
@@ -106,8 +107,9 @@ const SPLASH_VERTEX_SHADER = `
     vec2 center = wrapToCamera( base, aBirthCamera );
 
     float ringRadius = mix( 0.008, MAX_RADIUS, age );
-    vec3 world = vec3( center.x, 0.1, center.y ) +
-      vec3( position.x, 0.0, position.z ) * ringRadius;
+    vec3 world = vec3( center.x,
+      0.1 + uGround.x + dot( center - uCameraPosition.xz, uGround.yz ),
+      center.y ) + vec3( position.x, 0.0, position.z ) * ringRadius;
     float distanceFromCamera = length( center - uCameraPosition.xz );
     float distanceFade = 1.0 - smoothstep( 14.0, 18.0, distanceFromCamera );
     vAlpha = ( 1.0 - smoothstep( 0.45, 1.0, age ) ) * distanceFade;
@@ -189,6 +191,7 @@ function createSplashGeometry(random) {
 export function createRain(scene) {
   const random = randomGenerator(0x9e3779b9);
   const cameraUniform = new THREE.Vector3();
+  const groundUniform = new THREE.Vector3();
 
   const rainGeometry = createStreakGeometry(random);
   const rainMaterial = new THREE.ShaderMaterial({
@@ -215,6 +218,7 @@ export function createRain(scene) {
     uniforms: {
       uTime: { value: 0 },
       uCameraPosition: { value: cameraUniform },
+      uGround: { value: groundUniform },
       uColor: { value: new THREE.Color(0xaab4b8) },
       uOpacity: { value: 0.3 }
     },
@@ -297,7 +301,7 @@ export function createRain(scene) {
   rainGeometry.setDrawRange(0, Math.floor(STREAK_COUNT * intensity) * 2);
   splashes.count = Math.floor(SPLASH_COUNT * intensity);
 
-  function update(dt, cameraPosition) {
+  function update(dt, cameraPosition, groundAt) {
     const delta = Number.isFinite(dt) ? Math.max(0, dt) : 0;
     updateWeather(delta);
     rainMaterial.uniforms.uTime.value += delta;
@@ -308,6 +312,18 @@ export function createRain(scene) {
       Number.isFinite(cameraPosition.z);
     if (validCamera) {
       cameraUniform.set(cameraPosition.x, cameraPosition.y, cameraPosition.z);
+      if (typeof groundAt === 'function') {
+        const x = cameraPosition.x;
+        const z = cameraPosition.z;
+        const h = groundAt(x, z);
+        const east = Math.max(-0.15, Math.min(0.15,
+          (groundAt(x + 4, z) - groundAt(x - 4, z)) / 8));
+        const south = Math.max(-0.15, Math.min(0.15,
+          (groundAt(x, z + 4) - groundAt(x, z - 4)) / 8));
+        groundUniform.set(h, east, south);
+      } else {
+        groundUniform.set(0, 0, 0);
+      }
       updateSplashBirthCameras(cameraPosition);
     }
 
