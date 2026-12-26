@@ -52,12 +52,14 @@ const TIMBER_DARK = new THREE.Color(0x4c3522);
 const ROOF = new THREE.Color(0x59616a);
 const ROOF_DARK = new THREE.Color(0x363e46);
 const POLE = new THREE.Color(0x303840);
-const FLAG_GREEN = new THREE.Color(0x00843d);
+// The Irish tricolour: green at the pole, white, orange. Twice as wide as it is high.
+const FLAG_GREEN = new THREE.Color(0x169b62);
+const FLAG_ORANGE = new THREE.Color(0xff883e);
 const FLAG_WHITE = new THREE.Color(0xffffff);
 
 const FLAG_X = -3;
 const FLAG_Z = -43;
-const FLAG_WIDTH = 3;
+const FLAG_WIDTH = 3.6;
 const FLAG_HEIGHT = 1.8;
 const FLAG_TOP = 19.5;
 const FLAG_SEGMENTS_X = 12;
@@ -295,7 +297,8 @@ function createFlag(group) {
       const uvB = [u1, 1 - v0];
       const uvC = [u1, 1 - v1];
       const uvD = [u0, 1 - v1];
-      const colour = x < FLAG_SEGMENTS_X / 2 ? FLAG_GREEN : FLAG_WHITE;
+      const third = Math.floor(x * 3 / FLAG_SEGMENTS_X);
+      const colour = third === 0 ? FLAG_GREEN : third === 1 ? FLAG_WHITE : FLAG_ORANGE;
       addTriangle(sink, a, b, c, uvA, uvB, uvC, [0, 0, -1], colour);
       addTriangle(sink, a, c, d, uvA, uvC, uvD, [0, 0, -1], colour);
     }
