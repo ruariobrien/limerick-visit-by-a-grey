@@ -12,6 +12,7 @@ import { buildPeoplesPark } from './peoples-park.js';
 import { buildBridgeArches } from './bridge-arches.js';
 import { buildArchways } from './archways.js';
 import { buildStreetFronts } from './street-fronts.js';
+import { buildRiverSteps } from './river-steps.js';
 import { orderGroundLayers } from './ground-layers.js';
 
 // These buildings have their own model; collision still uses the city outlines.
@@ -35,5 +36,6 @@ export function buildCity(city) {
   orderGroundLayers(group);
   // Wall details must not be treated as ground layers by the ordering pass.
   group.add(buildStreetFronts(city, HERITAGE));
+  group.add(buildRiverSteps());
   return group;
 }

@@ -104,7 +104,7 @@ function addRingEdges(ring, edges) {
   }
 }
 
-function makePolygon(raw) {
+function makePolygon(raw, low = false) {
   if (raw == null || !Array.isArray(raw.p)) return null;
   const holes = Array.isArray(raw.holes) ? raw.holes : [];
   const rings = [raw.p, ...holes];
@@ -133,7 +133,7 @@ function makePolygon(raw) {
   for (const hole of holes) addRingEdges(hole, edges);
   const polygon = {
     outer: raw.p, holes, edges, minX, minZ, maxX, maxZ, query: 0,
-    water: false, extraSolid: false
+    water: false, extraSolid: false, low
   };
   for (const edge of edges) edge.polygon = polygon;
   return polygon;
@@ -339,7 +339,7 @@ export function createCollision(city, extraSolids = []) {
     if (polygon != null) indexPolygon(polygon, false);
   }
   for (const raw of Array.isArray(extraSolids) ? extraSolids : []) {
-    const polygon = makePolygon(raw);
+    const polygon = makePolygon(raw, raw != null && raw.low === true);
     if (polygon != null) indexPolygon(polygon, false, true);
   }
   const waters = Array.isArray(source.water) ? source.water : [];
@@ -489,13 +489,14 @@ export function createCollision(city, extraSolids = []) {
     return false;
   }
 
-  function solidBlocked(x, z, r) {
+  function solidBlocked(x, z, r, ignoreLow = false) {
     if (!Number.isFinite(x) || !Number.isFinite(z) || !isRadius(r)) return false;
     buildingCandidates.length = 0;
     let extraSolidBlocked = false;
     const cells = nearbyCells(x, z, r + CELL_PADDING);
     for (const cell of cells) {
       for (const polygon of cell.solids) {
+        if (ignoreLow && polygon.low) continue;
         if (polygon.query === query.token) continue;
         if (pointInRing(x, z, polygon.outer) && !inHole(x, z, polygon)) {
           if (polygon.extraSolid) extraSolidBlocked = true;
@@ -512,6 +513,7 @@ export function createCollision(city, extraSolids = []) {
           if (distToSegment(x, z, edge.ax, edge.az, edge.bx, edge.bz) < r) {
             const polygon = edge.polygon;
             if (polygon == null) continue;
+            if (ignoreLow && polygon.low) continue;
             if (polygon.extraSolid || edge.extraSolid) extraSolidBlocked = true;
             else if (polygon.query !== query.token) {
               polygon.query = query.token;
@@ -530,7 +532,7 @@ export function createCollision(city, extraSolids = []) {
 
   function inSolid(x, z) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
-    return solidBlocked(x, z, 0);
+    return solidBlocked(x, z, 0, true);
   }
 
   function onBridge(x, z) {

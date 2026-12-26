@@ -11,11 +11,11 @@ import { createGame } from './game.js';
 import { MONUMENT_SOLIDS } from './monuments.js';
 import { MARKET_SOLIDS } from './milk-market.js';
 import { PARK_SOLIDS } from './peoples-park.js';
+import { heightAt, stepRoads, stepRailings } from './river-steps-logic.js';
 
 const DEFAULT_CAMERA_POSITION = new THREE.Vector3(-8, 30, -120);
 const DEFAULT_LOOK_AT = new THREE.Vector3(0, 0, 0);
 const MAX_DELTA = 0.1;
-const groundAt = () => 0;
 
 function readView() {
   const query = new URLSearchParams(window.location.search).get('view');
@@ -173,7 +173,11 @@ async function main() {
   scene.add(alien.group);
   alien.group.visible = false;
 
-  const world = createCollision(cityData, [
+  const world = createCollision({
+    ...cityData,
+    roads: [...cityData.roads, ...stepRoads()]
+  }, [
+    ...stepRailings(),
     ...castle.solids,
     ...MONUMENT_SOLIDS,
     ...MARKET_SOLIDS,
@@ -194,7 +198,7 @@ async function main() {
       alien,
       sites,
       bounds: cityData.bounds,
-      groundAt,
+      groundAt: heightAt,
       lines,
       roads: cityData.roads
     });
