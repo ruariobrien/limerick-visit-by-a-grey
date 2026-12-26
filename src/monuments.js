@@ -20,20 +20,20 @@ const TREATY = { x: -174.9, z: 6.6, angle: 1.3 };
 const EXCHANGE = { x: 172.8, z: 164.1, angle: -0.873 };
 const OCONNELL = { x: -424.1, z: 1199.1, angle: 0 };
 
-function oval(x, z, rx, rz) {
+export function oval(x, z, rx, rz) {
   return Array.from({ length: 10 }, (_, i) => {
     const angle = TAU * i / 10;
     return [x + rx * Math.cos(angle), z + rz * Math.sin(angle)];
   });
 }
 
-function place(group, { x, z, angle }) {
+export function place(group, { x, z, angle }) {
   group.position.set(x, 0, z);
   group.rotation.y = angle;
   return group;
 }
 
-function worldSolid({ x, z, angle }, ring) {
+export function worldSolid({ x, z, angle }, ring) {
   const cosine = Math.cos(angle);
   const sine = Math.sin(angle);
   return {

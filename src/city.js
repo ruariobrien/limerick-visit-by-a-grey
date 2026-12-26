@@ -7,11 +7,13 @@ import { buildStMarys } from './st-marys.js';
 import { buildStJohns } from './st-johns.js';
 import { buildHuntMuseum } from './hunt-museum.js';
 import { buildMonuments } from './monuments.js';
+import { buildMilkMarket } from './milk-market.js';
+import { buildPeoplesPark } from './peoples-park.js';
 import { buildBridgeArches } from './bridge-arches.js';
 import { orderGroundLayers } from './ground-layers.js';
 
 // These buildings have their own model; collision still uses the city outlines.
-const HERITAGE = new Set([87651393, 7374756, -7382063, 87651394]);
+const HERITAGE = new Set([87651393, 7374756, -7382063, 87651394, -1612941]);
 
 export function buildCity(city) {
   const group = new THREE.Group();
@@ -24,6 +26,8 @@ export function buildCity(city) {
   group.add(buildStJohns());
   group.add(buildHuntMuseum());
   group.add(buildMonuments());
+  group.add(buildMilkMarket(city));
+  group.add(buildPeoplesPark());
   group.add(buildBridgeArches());
   orderGroundLayers(group);
   return group;
