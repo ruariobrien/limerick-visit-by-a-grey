@@ -1,0 +1,11 @@
+[out:json][timeout:90];
+(way["building"](52.655,-8.640,52.675,-8.610);
+relation["building"](52.655,-8.640,52.675,-8.610);
+way["highway"](52.655,-8.640,52.675,-8.610);
+way["natural"="water"](52.655,-8.640,52.675,-8.610);
+relation["natural"="water"](52.655,-8.640,52.675,-8.610);
+way["waterway"](52.655,-8.640,52.675,-8.610);
+way["leisure"="park"](52.655,-8.640,52.675,-8.610);
+nwr["historic"](52.655,-8.640,52.675,-8.610);
+nwr["tourism"~"museum|attraction|gallery"](52.655,-8.640,52.675,-8.610););
+out geom;
