@@ -623,7 +623,7 @@ function addMesh(group, geometry, material, name) {
   group.add(mesh);
 }
 
-export function buildBuildings(city) {
+export function buildBuildings(city, skip = new Set()) {
   const group = new THREE.Group();
   group.name = 'buildings';
   const source = city != null && typeof city === 'object' ? city : {};
@@ -634,6 +634,7 @@ export function buildBuildings(city) {
   for (let index = 0; index < buildings.length; index++) {
     const raw = buildings[index];
     if (raw == null || typeof raw !== 'object') continue;
+    if (skip.has(raw.id)) continue;
     const footprint = prepareFootprint(raw);
     if (footprint === null) continue;
     const seed = buildingSeed(raw, index);
