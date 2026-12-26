@@ -72,13 +72,14 @@ const SPLASH_VERTEX_SHADER = `
   uniform vec3 uCameraPosition;
   attribute float aSeed;
   attribute float aPhase;
+  attribute vec2 aBirthCamera;
 
   varying float vAlpha;
 
   const float LIFETIME = 0.35;
-  const float CIRCLE_RADIUS = 18.0;
+  const float BOX_SIZE = 36.0;
+  const vec2 HALF_BOX = vec2( 18.0 );
   const float MAX_RADIUS = 0.12;
-  const float TAU = 6.28318530718;
 
   float hash( vec2 p ) {
     p = fract( p * vec2( 123.34, 456.21 ) );
@@ -86,20 +87,30 @@ const SPLASH_VERTEX_SHADER = `
     return fract( p.x * p.y );
   }
 
+  vec2 wrapToCamera( vec2 p, vec2 camera ) {
+    vec2 cell = floor( ( camera - p + HALF_BOX ) / BOX_SIZE );
+    return p + cell * BOX_SIZE;
+  }
+
   void main() {
     float clock = uTime + aPhase;
     float cycle = floor( clock / LIFETIME );
     float age = fract( clock / LIFETIME );
 
-    // A new hash for each cycle gives the ring a new place after it fades.
-    float angle = hash( vec2( aSeed, cycle ) ) * TAU;
-    float distanceFromCamera = sqrt( hash( vec2( aSeed + 17.0, cycle + 3.0 ) ) ) * CIRCLE_RADIUS;
-    vec2 offset = vec2( cos( angle ), sin( angle ) ) * distanceFromCamera;
-    vec3 center = vec3( uCameraPosition.x + offset.x, 0.1, uCameraPosition.z + offset.y );
+    // Hash a world-space point for this cycle, then choose its copy nearest
+    // the camera at birth. aBirthCamera stays fixed until the next cycle.
+    vec2 base = vec2(
+      hash( vec2( aSeed, cycle ) ),
+      hash( vec2( aSeed + 17.0, cycle + 3.0 ) )
+    ) * BOX_SIZE;
+    vec2 center = wrapToCamera( base, aBirthCamera );
 
     float ringRadius = mix( 0.008, MAX_RADIUS, age );
-    vec3 world = center + vec3( position.x, 0.0, position.z ) * ringRadius;
-    vAlpha = 1.0 - smoothstep( 0.45, 1.0, age );
+    vec3 world = vec3( center.x, 0.1, center.y ) +
+      vec3( position.x, 0.0, position.z ) * ringRadius;
+    float distanceFromCamera = length( center - uCameraPosition.xz );
+    float distanceFade = 1.0 - smoothstep( 14.0, 18.0, distanceFromCamera );
+    vAlpha = ( 1.0 - smoothstep( 0.45, 1.0, age ) ) * distanceFade;
 
     gl_Position = projectionMatrix * modelViewMatrix * vec4( world, 1.0 );
   }
@@ -164,12 +175,14 @@ function createSplashGeometry(random) {
 
   const seeds = new Float32Array(SPLASH_COUNT);
   const phases = new Float32Array(SPLASH_COUNT);
+  const birthCameras = new Float32Array(SPLASH_COUNT * 2);
   for (let i = 0; i < SPLASH_COUNT; i++) {
     seeds[i] = random() * 1000;
     phases[i] = random() * SPLASH_LIFETIME;
   }
   geometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1));
   geometry.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phases, 1));
+  geometry.setAttribute('aBirthCamera', new THREE.InstancedBufferAttribute(birthCameras, 2));
   return geometry;
 }
 
@@ -220,6 +233,24 @@ export function createRain(scene) {
   splashes.frustumCulled = false;
   splashes.renderOrder = 1;
   scene.add(splashes);
+
+  const splashPhases = splashGeometry.getAttribute('aPhase').array;
+  const splashBirthCameras = splashGeometry.getAttribute('aBirthCamera');
+  const splashCycles = new Int32Array(SPLASH_COUNT);
+  splashCycles.fill(-1);
+
+  function updateSplashBirthCameras(cameraPosition) {
+    const time = splashMaterial.uniforms.uTime.value;
+    let changed = false;
+    for (let i = 0; i < SPLASH_COUNT; i++) {
+      const cycle = Math.floor((time + splashPhases[i]) / SPLASH_LIFETIME);
+      if (splashCycles[i] === cycle) continue;
+      splashBirthCameras.setXY(i, cameraPosition.x, cameraPosition.z);
+      splashCycles[i] = cycle;
+      changed = true;
+    }
+    if (changed) splashBirthCameras.needsUpdate = true;
+  }
 
   let intensity = 0.5;
   let weatherTime = 0;
@@ -275,7 +306,10 @@ export function createRain(scene) {
     const validCamera = cameraPosition != null &&
       Number.isFinite(cameraPosition.x) && Number.isFinite(cameraPosition.y) &&
       Number.isFinite(cameraPosition.z);
-    if (validCamera) cameraUniform.set(cameraPosition.x, cameraPosition.y, cameraPosition.z);
+    if (validCamera) {
+      cameraUniform.set(cameraPosition.x, cameraPosition.y, cameraPosition.z);
+      updateSplashBirthCameras(cameraPosition);
+    }
 
     const streakCount = Math.floor(STREAK_COUNT * intensity);
     rainGeometry.setDrawRange(0, streakCount * 2);

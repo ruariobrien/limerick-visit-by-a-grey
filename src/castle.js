@@ -16,6 +16,7 @@ import {
 } from './stone-kit.js';
 import { CASTLE_RING, addCastleWalls } from './castle-walls.js';
 import { addCastleGate } from './castle-gate.js';
+import { orderGroundLayers } from './ground-layers.js';
 import { grassTexture, pavingTexture } from './textures.js';
 
 const UP = [0, 1, 0];
@@ -65,13 +66,6 @@ const FLAG_SEGMENTS_Y = 6;
 const LEAN_TO_WIDTH = 2.4;
 const LEAN_TO_DEPTH = 1.6;
 const LEAN_TO_CLEARANCE = 0.65;
-
-// The optional layer ordering module is loaded before buildCastle() is called,
-// so its work still happens at the end of the synchronous assembly function.
-const groundLayers = await import(/* @vite-ignore */ './ground-layers.js').catch(error => {
-  if (error?.code === 'ERR_MODULE_NOT_FOUND' || error instanceof TypeError) return null;
-  throw error;
-});
 
 function addPavingPolygon(sink, rawRing, y, scale, colour) {
   const ring = normalisedRing(rawRing);
@@ -146,6 +140,8 @@ function addBarrel(sink, x, z, radius, height) {
       addWall(sink, hoop[i], hoop[(i + 1) % hoop.length], y, y + 0.055, BARREL_DARK);
     }
   }
+
+  return ringOf(x, z, radius, 8);
 }
 
 function addCrate(sink, x, z, width, depth, height) {
@@ -157,6 +153,12 @@ function addCrate(sink, x, z, width, depth, height) {
     PAVING_Y + 0.08, PAVING_Y + height - 0.08, CRATE_DARK);
   addBox(sink, x + width / 2 + 0.018, z, 0.036, depth + 0.04,
     PAVING_Y + 0.08, PAVING_Y + height - 0.08, CRATE_DARK);
+  return normalisedRing([
+    [x - width / 2, z - depth / 2],
+    [x + width / 2, z - depth / 2],
+    [x + width / 2, z + depth / 2],
+    [x - width / 2, z + depth / 2]
+  ]);
 }
 
 // Put the shelter parallel to the nearby inner wall.  Its back edge is a
@@ -239,24 +241,34 @@ function addLeanTo(sink) {
   const front = leanToPoint(frame, 0, halfDepth - 0.08, 0);
   addOrientedBox(sink, front[0], front[2], frame.tangent, frame.normal,
     LEAN_TO_WIDTH - 0.24, 0.12, 1.85, 1.98, TIMBER_DARK);
+  return normalisedRing(top.map(point => [point[0], point[2]]));
 }
 
 function addProps(sink) {
+  const rings = [];
   const barrels = [
     [11.5, 3.2, 0.36, 0.78],
     [12.8, 4.0, 0.4, 0.86],
     [11.7, 5.4, 0.34, 0.72],
     [13.0, 6.4, 0.38, 0.82]
   ];
-  for (const [x, z, radius, height] of barrels) addBarrel(sink, x, z, radius, height);
+  for (const [x, z, radius, height] of barrels) {
+    rings.push(addBarrel(sink, x, z, radius, height));
+  }
 
-  addCrate(sink, 15.0, 3.0, 1.2, 1.0, 1.0);
-  addCrate(sink, 16.2, 4.5, 0.9, 0.8, 0.75);
-  addCrate(sink, 14.8, 5.8, 1.4, 1.1, 1.25);
-  addLeanTo(sink);
+  const crates = [
+    [15.0, 3.0, 1.2, 1.0, 1.0],
+    [16.2, 4.5, 0.9, 0.8, 0.75],
+    [14.8, 5.8, 1.4, 1.1, 1.25]
+  ];
+  for (const [x, z, width, depth, height] of crates) {
+    rings.push(addCrate(sink, x, z, width, depth, height));
+  }
+  rings.push(addLeanTo(sink));
 
   // The task specifies a 14 m tower top and a six-metre pole above it.
   addPrism(sink, ringOf(FLAG_X, FLAG_Z, 0.11, 12), 14, 20, POLE);
+  return rings;
 }
 
 function flagPoint(u, v) {
@@ -384,18 +396,19 @@ export function buildCastle() {
   addGroundMesh(group, grassSink, grassMaterial, 'castle-grass');
 
   const propsSink = newSink();
-  addProps(propsSink);
+  const propRings = addProps(propsSink);
   addMesh(group, propsSink, timberMaterial, 'castle-props');
 
   const update = createFlag(group);
 
-  if (groundLayers !== null && typeof groundLayers.orderGroundLayers === 'function') {
-    groundLayers.orderGroundLayers(group);
-  }
+  orderGroundLayers(group);
 
   return {
     group,
-    solids: [{ p: CASTLE_RING }],
+    solids: [
+      { p: CASTLE_RING },
+      ...propRings.map(ring => ({ p: ring }))
+    ],
     gate: { x: -10.3, z: -48.3 },
     courtyard: { x: -10, z: -5 },
     update
