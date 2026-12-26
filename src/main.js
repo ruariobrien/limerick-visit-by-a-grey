@@ -15,6 +15,7 @@ import { heightAt, stepRoads, stepRailings } from './river-steps-logic.js';
 import { createTerrain } from './terrain-logic.js';
 import { drape } from './drape.js';
 import { PUB_SOLIDS } from './pub-logic.js';
+import { buildStreetSigns } from './street-signs.js';
 
 const DEFAULT_CAMERA_POSITION = new THREE.Vector3(-8, 30, -120);
 const DEFAULT_LOOK_AT = new THREE.Vector3(0, 0, 0);
@@ -215,6 +216,9 @@ async function main() {
     ...saucer.solids,
     ...cityWallPieces(cityData)
   ]);
+
+  const signs = buildStreetSigns(cityData.roads, streetNames, world, groundAt);
+  scene.add(signs);
 
   let game = null;
   if (view === null) {

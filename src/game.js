@@ -11,6 +11,7 @@ import { createPub } from './pub.js';
 import { createPubMusic } from './pub-music.js';
 import { nearDoor, earshot, leavePoint, doorPoint } from './pub-logic.js';
 import { createFarewell } from './farewell.js';
+import { createTraffic } from './traffic.js';
 
 const MAX_DELTA = 0.1;
 const TITLE_RADIUS = 80;
@@ -53,13 +54,14 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
 
   const start = readStart(saucer.exit);
   const input = createInput(element);
-  let locals = null;
+  let locals = null, traffic = null;
   // The alien walks round people as well as walls.
   const playerWorld = {
     ...world,
     move(x, z, dx, dz, r) {
       const to = world.move(x, z, dx, dz, r);
-      return locals === null ? to : locals.keepApart({ x, z }, to, r);
+      const clear = locals === null ? to : locals.keepApart({ x, z }, to, r);
+      return traffic === null ? clear : traffic.keepApart({ x, z }, clear);
     }
   };
   const player = createPlayer({
@@ -110,6 +112,7 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   scene.add(markers.group);
   locals = createLocals({ scene, camera, world, roads, lines, groundAt });
 
+  traffic = createTraffic({ scene, roads, groundAt });
   const music = createPubMusic();
   // Browsers only let sound start from a key press or a click.
   for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => music.unlock());
@@ -443,6 +446,7 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
     else music.update(0, false);
     updatePanels(false, step);
     const position = alien.group.position;
+    traffic.update(step, position.x, position.z, state === 'playing');
     locals.update(step, position.x, position.z,
       visit.site === null ? null : visit.site.id,
       state === 'playing', state === 'playing' && cameras.mode === 'world');
@@ -455,6 +459,7 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
     cameras,
     pub,
     music,
+    traffic,
     get state() {
       return state;
     },
