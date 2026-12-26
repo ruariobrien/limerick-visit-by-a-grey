@@ -12,6 +12,7 @@ import { createPubMusic } from './pub-music.js';
 import { nearDoor, earshot, leavePoint, doorPoint } from './pub-logic.js';
 import { createFarewell } from './farewell.js';
 import { createTraffic } from './traffic.js';
+import { createInteriors } from './interiors.js';
 
 const MAX_DELTA = 0.1;
 const TITLE_RADIUS = 80;
@@ -23,6 +24,7 @@ function readStart(exit) {
   if (typeof window === 'undefined' || !window.location) return null;
   const query = new URLSearchParams(window.location.search);
   const at = query.get('at');
+  if (query.has('room') && at === null) return { x: exit.x, z: exit.z, yaw: 0 };
   if (query.has('pub')) {
     const door = doorPoint();
     return { x: door.x, z: door.z, yaw: 0, pub: true };
@@ -45,7 +47,7 @@ function readStart(exit) {
   };
 }
 
-export function createGame({ camera, scene, element, world, castle, saucer, alien, sites, bounds, groundAt, lines, roads, pubData }) {
+export function createGame({ camera, scene, element, world, castle, saucer, alien, sites, bounds, groundAt, lines, roads, pubData, roomData }) {
   const titlePanel = document.getElementById('title');
   const helpPanel = document.getElementById('help');
   const heightPanel = document.getElementById('height');
@@ -117,7 +119,38 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   // Browsers only let sound start from a key press or a click.
   for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => music.unlock());
   const pub = createPub({ scene, camera, groundAt, data: pubData, music });
+  const interiors = createInteriors({ scene, camera, data: roomData || {}, sites });
   const pubHint = document.getElementById('pub-hint');
+  let roomReturn = null;
+
+  // The historical site the alien could walk into from here, or null.
+  function siteToEnter() {
+    if (state !== 'playing' || cameras.mode === 'world' || visit.site === null) return null;
+    return interiors.near(visit.site.id, alien.group.position.x, alien.group.position.z);
+  }
+
+  function goIntoSite(site) {
+    roomReturn = { x: player.position.x, z: player.position.z, yaw: player.bodyYaw };
+    state = 'room';
+    player.enabled = false;
+    input.releaseKeys();
+    input.takeLook();
+    interiors.enter(site.id, alien);
+    updatePanels(true);
+  }
+
+  function comeOutOfSite() {
+    interiors.leave();
+    state = 'playing';
+    player.teleport(roomReturn.x, roomReturn.z, roomReturn.yaw);
+    player.enabled = true;
+    alien.group.position.copy(player.position);
+    alien.group.rotation.y = player.bodyYaw;
+    input.takeLook();
+    updateVisit();
+    updatePanels(true);
+  }
+
   const fade = document.getElementById('fade');
   const leaveButton = document.getElementById('leave-button');
   const farewell = createFarewell(document.getElementById('farewell'));
@@ -201,7 +234,13 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   function updatePanels(immediate = false, dt = 0) {
     titlePanel.hidden = state !== 'title';
     skipPanel.hidden = state !== 'landing';
-    pubHint.hidden = !atPubDoor() || switching;
+    const enterable = atPubDoor() ? null : siteToEnter();
+    pubHint.hidden = (!atPubDoor() && enterable === null) || switching;
+    const hintText = enterable === null ? 'Enter · go in for a pint' : `Enter · go inside ${enterable.name}`;
+    if (!pubHint.hidden && pubHint.dataset.text !== hintText) {
+      pubHint.dataset.text = hintText;
+      pubHint.innerHTML = `<strong>Enter</strong>${hintText.slice(5)}`;
+    }
     leaveButton.hidden = state !== 'playing';
     if (leaveArmed <= 0 && leaveButton.textContent !== 'Fly home (L)') leaveButton.textContent = 'Fly home (L)';
     const inWorld = state === 'playing' && cameras.mode === 'world';
@@ -318,7 +357,12 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
     if (state === 'title') startLanding();
     else if (state === 'landing') skipLanding();
     else if (state === 'pub') behindFade(comeOutOfPub);
+    else if (state === 'room') behindFade(comeOutOfSite);
     else if (atPubDoor()) behindFade(goIntoPub);
+    else {
+      const site = siteToEnter();
+      if (site !== null) behindFade(() => goIntoSite(site));
+    }
   });
   input.onPress('KeyP', () => { if (state === 'pub' && !switching) pub.pint(); });
   input.onPress('KeyO', () => { if (state === 'pub' && !switching) pub.food(); });
@@ -367,6 +411,7 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   input.onPress('KeyE', openVisit);
   input.onPress('KeyF', () => {
     if (state === 'pub') { if (!switching) pub.chat(); }
+    else if (state === 'room') { if (!switching) interiors.ask(); }
     else if (state === 'playing' && cameras.mode !== 'world') locals.ask();
   });
   input.onPress('KeyR', () => {
@@ -396,6 +441,10 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
     showPlayer(start.x, start.z, start.yaw, false);
     // For looking at the pub without the walk: ?pub starts at the bar.
     if (start.pub) goIntoPub();
+    // And ?room=st-marys starts inside a site.
+    const room = new URLSearchParams(window.location.search).get('room');
+    const roomSite = room === null ? null : sites.find(site => site.id === room);
+    if (roomSite && roomData && roomData[room]) goIntoSite(roomSite);
   } else {
     updateTitleCamera();
     updatePanels(true);
@@ -413,6 +462,9 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
     } else if (state === 'pub') {
       pub.update(step, input, alien);
       focus.copy(pub.focus);
+    } else if (state === 'room') {
+      interiors.update(step, input, alien);
+      focus.copy(interiors.focus);
     } else if (state === 'leaving') {
       leavingTime += step;
       saucer.update(step);
@@ -464,7 +516,7 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
       return state;
     },
     get indoors() {
-      return state === 'pub';
+      return state === 'pub' || state === 'room';
     }
   };
 }

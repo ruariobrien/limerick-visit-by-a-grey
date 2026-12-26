@@ -1,0 +1,57 @@
+{
+  "castle": {
+    "title": "King John's Castle — the great hall",
+    "guide": "The castle guide",
+    "welcome": "You're very welcome to King John's Castle. Mind your head, the Normans were shorter. Press F and I'll tell you about the place.",
+    "facts": [
+      "The castle was built on the orders of King John in the first years of the 1200s, to guard the crossing of the Shannon. As far as anyone knows, he never came to see it himself.",
+      "Before the Normans, the Vikings were here. Their settlement on King's Island was where Limerick began, centuries before a stone of this castle was laid.",
+      "In the siege of 1642 the attackers dug mines under the walls, and the defenders dug countermines to meet them. The diggings were found again by archaeologists.",
+      "The walls were tested again in 1651, and in 1690 and 1691 during the war between King James and King William. The Treaty of Limerick ended that war, just across the bridge.",
+      "The towers are round on purpose. A round tower has no corners for a miner to work at, and a cannonball tends to glance off it.",
+      "For a long time there were soldiers' barracks inside these walls, and later on houses. Today it is all given back to visitors, and the occasional spaceship."
+    ],
+    "log": "Thick walls, small windows, one large table. A defensive dining room."
+  },
+  "st-marys": {
+    "title": "St Mary's Cathedral — the nave",
+    "guide": "The verger",
+    "welcome": "Come in out of the rain, you're welcome. People have been coming in here since 1168. Press F if you'd like to hear about it.",
+    "facts": [
+      "The cathedral was founded in 1168, and the credit goes to Donal Mór O'Brien, King of Munster. By tradition he gave the site of his own palace for it.",
+      "It is the oldest building in Limerick still in daily use. More than 850 years, and somebody has swept the floor on most of them.",
+      "The carved oak seats in the choir are called misericords. They are about five hundred years old, with strange beasts carved underneath, and they are the pride of the place.",
+      "The west door is in the old round-arched Romanesque style. Tradition says it was once the doorway of the O'Brien palace.",
+      "The tower was added later, in the Middle Ages. It has looked down on every siege the city ever had.",
+      "Donal Mór O'Brien is believed to be buried here. A carved stone slab in the cathedral is said to be the lid of his coffin."
+    ],
+    "log": "A very tall room for looking upward. The humans whisper in it. I am whispering too."
+  },
+  "st-johns": {
+    "title": "St John's Cathedral — the nave",
+    "guide": "The sacristan",
+    "welcome": "You're welcome to St John's. You'll have seen the spire from wherever you parked. Press F and I'll tell you a few things.",
+    "facts": [
+      "The cathedral was built between 1856 and 1861, to the design of the architect Philip Charles Hardwick. It is in the Gothic Revival style, all pointed arches.",
+      "The spire came later. It was designed by M. A. Hennessy and finished in 1883.",
+      "For generations the spire was said to be 94 metres tall, the highest in Ireland. Modern measurements put it nearer 81. We prefer the old figure.",
+      "This is the Catholic cathedral of Limerick. St Mary's, down on King's Island, is seven hundred years older.",
+      "The limestone is local. Limerick was built from it: this cathedral, the old Custom House, the bridges and the quays."
+    ],
+    "log": "The roof points at the sky. They are signalling. Nobody has answered until now."
+  },
+  "hunt-museum": {
+    "title": "The Hunt Museum — the gallery",
+    "guide": "The curator",
+    "welcome": "Welcome to the Hunt Museum. Look as long as you like, and please don't scan anything too hard. Press F for a word about the collection.",
+    "facts": [
+      "This building was Limerick's Custom House. It was designed by Davis Ducart and built between 1765 and 1769, in the local limestone.",
+      "The collection was put together by John and Gertrude Hunt, who dealt in antiques and loved what they found too much to sell all of it. There are about two thousand pieces.",
+      "The museum moved into the Custom House in 1997. Before that the collection was shown at the university.",
+      "The things here run from the Stone Age to the twentieth century: bronze axes, medieval crucifixes, silver, and drawings and paintings by modern artists.",
+      "One small bronze horse was for many years linked with Leonardo da Vinci. Scholars now doubt it, but we are fond of it all the same.",
+      "The Hunts gave the collection to the people of Ireland. So, in a way, part of it now belongs to you too. Visitors are people, we decided."
+    ],
+    "log": "They keep old objects in glass boxes and look at them quietly. I approve of this species."
+  }
+}

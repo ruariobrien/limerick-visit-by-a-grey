@@ -19,31 +19,31 @@ const CAMERA_YAW = 0.5, CAMERA_PITCH = -0.1;
 const LOOK_SPEED = 0.0025;
 const SIP_SECONDS = 1.7;
 
-function standard(colour, roughness = 0.85, extra = {}) {
+export function standard(colour, roughness = 0.85, extra = {}) {
   return new THREE.MeshStandardMaterial({ color: colour, roughness, metalness: 0, ...extra });
 }
 
-function glow(colour, strength) {
+export function glow(colour, strength) {
   return new THREE.MeshStandardMaterial({
     color: colour, emissive: colour, emissiveIntensity: strength, roughness: 0.6
   });
 }
 
-function box(parent, material, width, height, depth, x, y, z) {
+export function box(parent, material, width, height, depth, x, y, z) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
   mesh.position.set(x, y, z);
   parent.add(mesh);
   return mesh;
 }
 
-function tube(parent, material, radiusTop, radiusBottom, height, x, y, z, sides = 14) {
+export function tube(parent, material, radiusTop, radiusBottom, height, x, y, z, sides = 14) {
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusTop, radiusBottom, height, sides), material);
   mesh.position.set(x, y, z);
   parent.add(mesh);
   return mesh;
 }
 
-function seeded(seed) {
+export function seeded(seed) {
   let state = seed >>> 0;
   return () => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -51,7 +51,7 @@ function seeded(seed) {
   };
 }
 
-function faceYaw(fromX, fromZ, toX, toZ) {
+export function faceYaw(fromX, fromZ, toX, toZ) {
   return Math.atan2(-(toX - fromX), -(toZ - fromZ));
 }
 
@@ -469,6 +469,35 @@ function addInstrument(person, kind) {
   person.moving = moving;
 }
 
+// Indoors the sun and the sky are turned down and the rain is hidden;
+// `ambient` is how much sky light the room keeps.
+export function createDaylight(scene) {
+  let saved = null;
+  return function dimDaylight(on, ambient = 0.22) {
+    const sun = scene.getObjectByName('sun'), sky = scene.getObjectByName('sky-fill');
+    if (on) {
+      if (saved === null) {
+        saved = {
+          sun: sun ? sun.intensity : 0, sky: sky ? sky.intensity : 0,
+          environment: scene.environmentIntensity
+        };
+      }
+      if (sun) sun.intensity = 0;
+      if (sky) sky.intensity = ambient;
+      scene.environmentIntensity = 0.12;
+    } else if (saved !== null) {
+      if (sun) sun.intensity = saved.sun;
+      if (sky) sky.intensity = saved.sky;
+      scene.environmentIntensity = saved.environment;
+      saved = null;
+    }
+    for (const name of ['rain', 'rain-splashes']) {
+      const object = scene.getObjectByName(name);
+      if (object && on) object.visible = false;
+    }
+  };
+}
+
 export function createPub({ scene, camera, groundAt, data, music }) {
   const outside = buildOutside();
   outside.position.set(PUB.x, groundAt(PUB.x, PUB.z), PUB.z);
@@ -567,7 +596,7 @@ export function createPub({ scene, camera, groundAt, data, music }) {
   const focus = new THREE.Vector3(PUB.x, ROOM_Y + 1.2, PUB.z);
   const look = { x: 0, y: 0 };
   const mouth = new THREE.Vector3(), glassFrom = new THREE.Vector3();
-  let inside = false, saved = null;
+  let inside = false;
   let lookYaw = 0, lookPitch = 0;
   let speaker = null, speech = null, speechLeft = 0, quiet = 4, lastPatron = null;
   let sip = 0, alienYaw = 1.2, time = 0, lastTune = null, lastStatus = null;
@@ -614,27 +643,7 @@ export function createPub({ scene, camera, groundAt, data, music }) {
     }
   }
 
-  function dimDaylight(on) {
-    const sun = scene.getObjectByName('sun'), sky = scene.getObjectByName('sky-fill');
-    if (on) {
-      saved = {
-        sun: sun ? sun.intensity : 0, sky: sky ? sky.intensity : 0,
-        environment: scene.environmentIntensity
-      };
-      if (sun) sun.intensity = 0;
-      if (sky) sky.intensity = 0.22;
-      scene.environmentIntensity = 0.12;
-    } else if (saved !== null) {
-      if (sun) sun.intensity = saved.sun;
-      if (sky) sky.intensity = saved.sky;
-      scene.environmentIntensity = saved.environment;
-      saved = null;
-    }
-    for (const name of ['rain', 'rain-splashes']) {
-      const object = scene.getObjectByName(name);
-      if (object && on) object.visible = false;
-    }
-  }
+  const dimDaylight = createDaylight(scene);
 
   function enter(alien) {
     if (inside) return;

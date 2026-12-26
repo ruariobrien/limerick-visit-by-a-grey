@@ -162,6 +162,10 @@ async function main() {
     throw new Error('Pub data is not a valid pub object.');
   }
 
+  const roomResponse = await fetch('./data/rooms.json');
+  if (!roomResponse.ok) throw new Error(`Site rooms could not be loaded (HTTP ${roomResponse.status}).`);
+  const roomData = await roomResponse.json();
+
   setLoading('Loading shop and street names…');
   const shopsResponse = await fetch('./data/shops.json');
   if (!shopsResponse.ok) throw new Error(`Shop names could not be loaded (HTTP ${shopsResponse.status}).`);
@@ -235,7 +239,8 @@ async function main() {
       groundAt,
       lines,
       roads: cityData.roads,
-      pubData
+      pubData,
+      roomData
     });
     Object.assign(window.__game, {
       world,

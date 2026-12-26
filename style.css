@@ -576,6 +576,7 @@ body {
 
 #pub-hint,
 #pub-panel,
+#room-panel,
 #leave-button,
 #farewell {
   position: fixed;
@@ -638,6 +639,52 @@ body {
 }
 
 #pub-panel .pub-answers li::marker {
+  color: #e2bd62;
+  font-weight: 700;
+}
+
+#room-panel {
+  bottom: 1rem;
+  left: 1rem;
+  width: min(30rem, calc(100% - 2rem));
+  padding: 0.8rem 1rem;
+  border-color: rgb(226 189 98 / 45%);
+  pointer-events: none;
+}
+
+#room-panel h2 {
+  margin: 0 0 0.3rem;
+  color: #e2bd62;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.15rem;
+  letter-spacing: 0.06em;
+}
+
+#room-panel p {
+  margin: 0.3rem 0;
+  line-height: 1.35;
+}
+
+#room-panel .pub-tune,
+#room-panel .pub-keys {
+  color: #d5dedd;
+  font-size: 0.8rem;
+}
+
+#room-panel .pub-log {
+  min-height: 1.35em;
+  font-style: italic;
+}
+
+#room-panel .pub-answers {
+  margin: 0.4rem 0;
+  padding: 0.45rem 0.6rem 0.45rem 2rem;
+  border-radius: 0.4rem;
+  background: rgb(226 189 98 / 14%);
+  line-height: 1.4;
+}
+
+#room-panel .pub-answers li::marker {
   color: #e2bd62;
   font-weight: 700;
 }
