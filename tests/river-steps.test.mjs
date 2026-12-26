@@ -1,7 +1,7 @@
 import { test, ok, near, done } from './harness.mjs';
-import { createCollision } from '../src/collision.js';
+import { createCollision, distToSegment } from '../src/collision.js';
 import {
-  RIVER_STEPS, toWorld, toLocal, stepRoads, stepRailings, heightAt
+  RIVER_STEPS, toWorld, toLocal, stepRoads, stepEntrances, stepRailings, heightAt
 } from '../src/river-steps-logic.js';
 
 const place = RIVER_STEPS[0];
@@ -64,6 +64,25 @@ test('local and world coordinates round-trip at all four places', () => {
       const local = toLocal(place, x, z);
       near(local[0], s);
       near(local[1], t);
+    }
+  }
+});
+
+test('step entrances leave kerb gaps at all four places', () => {
+  const entrances = stepEntrances();
+  ok(entrances.length === 4, 'there should be four step entrances');
+  for (let i = 0; i < RIVER_STEPS.length; i++) {
+    const place = RIVER_STEPS[i];
+    const [a, b] = entrances[i].p;
+    const distance = s => {
+      const [x, z] = toWorld(place, s, -0.25);
+      return distToSegment(x, z, a[0], a[1], b[0], b[1]);
+    };
+    for (const s of [0, 0.5, 1, 1.5, 2]) {
+      ok(distance(s) <= 1.1, 'entrance points should be within the kerb gap');
+    }
+    for (const s of [-0.5, 2.5]) {
+      ok(distance(s) > 1.1, 'points outside the entrance should be beyond the kerb gap');
     }
   }
 });

@@ -4,6 +4,7 @@ import { pavingTexture, grassTexture, stoneTexture } from './textures.js';
 import { createWaterCut } from './water-cut.js';
 import { cityWallPieces } from './city-walls.js';
 import { distToSegment } from './collision.js';
+import { stepEntrances } from './river-steps-logic.js';
 
 const PAVING_UV_METRES = 8;
 const GRASS_UV_METRES = 4;
@@ -706,7 +707,10 @@ export function buildGround(city) {
   const greensGeometry = finishGeometry(greensBuilder);
 
   const quayBuilder = makeBuilder();
-  const roads = prepareRoads(source.roads);
+  const roads = prepareRoads([
+    ...(Array.isArray(source.roads) ? source.roads : []),
+    ...stepEntrances()
+  ]);
   for (const edge of waterCut.quayEdges()) addQuay(quayBuilder, edge, roads);
   const quayGeometry = finishGeometry(quayBuilder);
 

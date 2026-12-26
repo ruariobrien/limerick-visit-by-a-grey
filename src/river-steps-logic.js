@@ -45,6 +45,13 @@ export function stepRoads() {
   }));
 }
 
+export function stepEntrances() {
+  return RIVER_STEPS.map(place => ({
+    p: [toWorld(place, 1, -0.6), toWorld(place, 1, 0.6)],
+    w: 1.6, k: 'steps'
+  }));
+}
+
 function rectangle(place, s0, s1, t0, t1) {
   return [
     toWorld(place, s0, t0), toWorld(place, s1, t0),
