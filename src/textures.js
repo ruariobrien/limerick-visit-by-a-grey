@@ -531,7 +531,7 @@ export function grassTexture() {
 
 export function stoneTexture() {
   return textureSet(512, ({ colour, bump, roughness, size, random }) => {
-    noiseBase(colour, size, [100, 99, 91], 20, random);
+    noiseBase(colour, size, [124, 122, 114], 14, random);
     noiseBase(bump, size, [70, 70, 70], 30, random);
     noiseBase(roughness, size, [220, 220, 220], 15, random);
     const rowHeight = 32;
@@ -553,23 +553,23 @@ export function stoneTexture() {
       for (let i = 0; i < widths.length; i++) {
         const nextX = i === widths.length - 1 ? offset + size : x + widths[i] * scale;
         const width = nextX - x;
-        const jitter = () => (random() - 0.5) * 12;
+        const jitter = () => (random() - 0.5) * 7;
         const points = [
           [x + 3 + jitter(), y + 4 + jitter()],
           [x + width - 4 + jitter(), y + 3 + jitter()],
           [x + width - 2 + jitter(), y + rowHeight - 5 + jitter()],
           [x + 4 + jitter(), y + rowHeight - 3 + jitter()]
         ];
-        const variation = (random() - 0.5) * 40;
+        const variation = (random() - 0.5) * 24;
         const stone = [clampByte(155 + variation), clampByte(153 + variation), clampByte(143 + variation)];
         const bumpValue = grey(145 + random() * 50);
         const roughnessValue = grey(195 + random() * 40);
-        wrappedPolygon(colour, size, points, rgba(stone), 'rgba(60,59,54,0.7)', 3);
+        wrappedPolygon(colour, size, points, rgba(stone), 'rgba(92,90,84,0.55)', 2);
         wrappedPolygon(bump, size, points, bumpValue, '#505050', 3);
         wrappedPolygon(roughness, size, points, roughnessValue, '#e0e0e0', 2);
         x = nextX;
       }
     }
-    drawDirt(colour, size, random, 0.12);
+    drawDirt(colour, size, random, 0.16);
   }, 0x570e);
 }
