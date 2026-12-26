@@ -22,6 +22,27 @@ function walkLane(world, points, r = SWEEP_RADIUS) {
   }
 }
 
+function walkSteps(world, start, end, step, r = SWEEP_RADIUS) {
+  const dx = end[0] - start[0];
+  const dz = end[1] - start[1];
+  const length = Math.hypot(dx, dz);
+  const steps = Math.ceil(length / step);
+  let x = start[0];
+  let z = start[1];
+  ok(world.canStand(x, z, r), 'stepped walk start should be standable');
+  for (let i = 1; i <= steps; i++) {
+    const distance = Math.min(i * step, length);
+    const nextX = start[0] + dx * distance / length;
+    const nextZ = start[1] + dz * distance / length;
+    const result = world.move(x, z, nextX - x, nextZ - z, r);
+    x = result.x;
+    z = result.z;
+    ok(world.canStand(x, z, r), 'stepped walk should remain standable');
+  }
+  near(x, end[0]);
+  near(z, end[1]);
+}
+
 function makeSweepWall(angle) {
   const tx = Math.cos(angle);
   const tz = Math.sin(angle);
@@ -424,14 +445,16 @@ test('a width 1 bridge uses the minimum standing limit', () => {
   ok(!world.canStand(0, 0.45, 0.35), 'the minimum bridge limit should block 0.45 m');
 });
 
-test('an open bridge end has a half metre allowance over water', () => {
+test('an open bridge end in water has no fixed allowance', () => {
   const world = createCollision({
     bounds,
     water: [{ p: rectangle(-5, -5, 5, 5) }],
     roads: [{ p: [[-5, 0], [0, 0]], w: 4, b: 1 }]
   });
-  ok(world.canStand(0.45, 0, 0.35), '0.45 m past an open end should be standable');
-  ok(!world.canStand(0.55, 0, 0.35), '0.55 m past an open end should be water');
+  ok(world.onBridge(0, 0), 'the deck includes its endpoint');
+  ok(!world.onBridge(0.45, 0), 'there is no fixed half metre extension');
+  ok(!world.canStand(0.45, 0, 0.35), '0.45 m past an open water end is not standable');
+  ok(!world.canStand(0.55, 0, 0.35), '0.55 m past an open water end is water');
 });
 
 test('two bridge roads can be walked across their shared angled end', () => {
@@ -495,6 +518,99 @@ test('two water polygons sharing an edge can be crossed under a bridge', () => {
   const points = [[-8, 0], [8, 0]];
   walkLane(world, points);
   walkLane(world, points.slice().reverse());
+});
+
+test('parallel bridge decks connect in both directions at small and large steps', () => {
+  const world = createCollision({
+    bounds: [-12, -12, 12, 12],
+    water: [{ p: rectangle(-10, -10, 10, 10) }],
+    roads: [
+      { p: [[-10, 0], [10, 0]], w: 10, b: 1 },
+      { p: [[-10, 5.5], [10, 5.5]], w: 2.2, b: 1 }
+    ]
+  });
+  for (const step of [0.0367, 0.7]) {
+    walkSteps(world, [0, 0], [0, 5.5], step);
+    walkSteps(world, [0, 5.5], [0, 0], step);
+  }
+});
+
+test('a bridge ending short of land extends far enough to walk off and back', () => {
+  const world = createCollision({
+    bounds: [-8, -8, 13, 8],
+    water: [{ p: rectangle(0, -5, 10, 5) }],
+    roads: [{ p: [[-5, 0], [8.7, 0]], w: 4, b: 1 }]
+  });
+  walkSteps(world, [5, 0], [11, 0], 0.0367);
+  walkSteps(world, [11, 0], [5, 0], 0.0367);
+});
+
+test('an open bridge end in open water stops with the whole circle on the deck', () => {
+  const world = createCollision({
+    bounds: { minX: -20, maxX: 20, minZ: -20, maxZ: 20 },
+    water: [{ p: rectangle(-20, -20, 20, 20) }],
+    roads: [{ p: [[-10, 0], [0, 0]], w: 4, b: 1 }]
+  });
+  ok(world.canStand(-SWEEP_RADIUS, 0, SWEEP_RADIUS),
+    'the circle may touch the deck endpoint');
+  ok(!world.canStand(-SWEEP_RADIUS + 0.01, 0, SWEEP_RADIUS),
+    'a circle point past an open water end is not dry');
+  const result = world.move(-1, 0, 2, 0, SWEEP_RADIUS);
+  ok(result.x <= -SWEEP_RADIUS + 1e-9, 'movement stops before the open end');
+  ok(world.canStand(result.x, result.z, SWEEP_RADIUS), 'the stopped position is standable');
+  for (let i = 0; i < 8; i++) {
+    const angle = i * Math.PI / 4;
+    ok(world.onBridge(result.x + Math.cos(angle) * SWEEP_RADIUS,
+      result.z + Math.sin(angle) * SWEEP_RADIUS), 'every circle point stays on the deck');
+  }
+});
+
+test('a deck side touching a quay allows stepping onto land and back', () => {
+  const world = createCollision({
+    bounds: { minX: -3, maxX: 12, minZ: -12, maxZ: 12 },
+    water: [{ p: rectangle(0, -10, 10, 10) }],
+    roads: [{ p: [[1, -5], [1, 5]], w: 2, b: 1 }]
+  });
+  walkSteps(world, [1, 0], [-1, 0], 0.0367);
+  walkSteps(world, [-1, 0], [1, 0], 0.0367);
+});
+
+test('a lane ending before a far building wall walks through in both directions', () => {
+  const world = createCollision({
+    bounds: [-8, -8, 13, 8],
+    buildings: [{ p: rectangle(0, -5, 10, 5) }],
+    roads: [{ p: [[-5, 0], [9, 0]], w: 2, t: 1 }]
+  });
+  walkSteps(world, [-2, 0], [11, 0], 0.0367);
+  walkSteps(world, [11, 0], [-2, 0], 0.0367);
+});
+
+test('a lane does not open a second building beside its centreline', () => {
+  const world = createCollision({
+    bounds: { minX: -20, maxX: 20, minZ: -20, maxZ: 20 },
+    buildings: [
+      { p: rectangle(-5, -5, 5, 5) },
+      { p: rectangle(8, 0.5, 14, 5) }
+    ],
+    roads: [{ p: [[-10, 0], [18, 0]], w: 2, t: 1 }]
+  });
+  ok(world.canStand(10, 0, SWEEP_RADIUS), 'the lane line clears the second wall');
+  ok(!world.canStand(10, 0.2, SWEEP_RADIUS), 'the second wall still enforces clearance');
+  ok(!world.canStand(10, 0.6, SWEEP_RADIUS), 'the second building interior still blocks');
+  ok(world.inSolid(10, 0.6), 'the second building remains solid');
+});
+
+test('one lane walks through two buildings in a row in both directions', () => {
+  const world = createCollision({
+    bounds: { minX: -8, maxX: 17, minZ: -8, maxZ: 8 },
+    buildings: [
+      { p: rectangle(0, -5, 4, 5) },
+      { p: rectangle(6, -5, 10, 5) }
+    ],
+    roads: [{ p: [[-5, 0], [5, 0], [15, 0]], w: 2, t: 1 }]
+  });
+  walkSteps(world, [-2, 0], [12, 0], 0.0367);
+  walkSteps(world, [12, 0], [-2, 0], 0.0367);
 });
 
 done();

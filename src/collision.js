@@ -4,6 +4,11 @@ const MAX_SUBSTEP = 0.25;
 const FREE_SEARCH_STEP = 0.5;
 const FREE_SEARCH_RADIUS = 60;
 const FREE_SEARCH_DIRECTIONS = 24;
+const EXTENSION_STEPS = 30;
+const EXTENSION_CLEARANCE = 0.36;
+// The search includes d = 3.0; grid padding covers the final d + 0.1 allowance.
+const MAX_EXTENSION = 3;
+const DRY_CIRCLE_POINTS = 8;
 
 function isPoint(point) {
   return point != null && point.length >= 2 &&
@@ -60,6 +65,30 @@ export function distToSegment(x, z, ax, az, bx, bz) {
   return Math.hypot(x - (ax + t * dx), z - (az + t * dz));
 }
 
+function pointInStrip(segment, x, z, limit) {
+  if (!Number.isFinite(x) || !Number.isFinite(z) || !isRadius(limit)) return false;
+  if (segment.length === 0) {
+    const radius = segment.disc ? segment.halfWidth : limit;
+    return Math.hypot(x - segment.ax, z - segment.az) <= radius;
+  }
+
+  const offsetX = x - segment.ax;
+  const offsetZ = z - segment.az;
+  const along = (offsetX * segment.dx + offsetZ * segment.dz) / segment.length;
+  const sideways = Math.abs(offsetX * segment.dz - offsetZ * segment.dx) / segment.length;
+  if (along >= 0 && along <= segment.length) return sideways <= limit;
+
+  if (along < 0) {
+    if (!segment.startOpen) return Math.hypot(offsetX, offsetZ) <= limit;
+    return -along <= segment.startExtension && sideways <= limit;
+  }
+
+  const endOffsetX = x - segment.bx;
+  const endOffsetZ = z - segment.bz;
+  if (!segment.endOpen) return Math.hypot(endOffsetX, endOffsetZ) <= limit;
+  return along - segment.length <= segment.endExtension && sideways <= limit;
+}
+
 function addRingEdges(ring, edges) {
   if (!Array.isArray(ring) || ring.length === 0) return;
   for (let i = 0; i < ring.length; i++) {
@@ -102,54 +131,70 @@ function makePolygon(raw) {
   const edges = [];
   addRingEdges(raw.p, edges);
   for (const hole of holes) addRingEdges(hole, edges);
-  return { outer: raw.p, holes, edges, minX, minZ, maxX, maxZ, query: 0 };
+  const polygon = {
+    outer: raw.p, holes, edges, minX, minZ, maxX, maxZ, query: 0,
+    water: false, extraSolid: false
+  };
+  for (const edge of edges) edge.polygon = polygon;
+  return polygon;
 }
 
-function makeBridgeSegments(roads) {
+function makeStrips(roads, type) {
   const segments = [];
+  const roadInfos = [];
   const roadEndpoints = [];
   let maximumReach = 0;
-  if (!Array.isArray(roads)) return { segments, maximumReach };
+  if (!Array.isArray(roads)) return { segments, roadInfos, maximumReach };
 
   for (let roadIndex = 0; roadIndex < roads.length; roadIndex++) {
     const road = roads[roadIndex];
-    if (road == null || !road.b || !Array.isArray(road.p)) continue;
+    if (road == null || !Array.isArray(road.p) || road.p.length === 0) continue;
+    if (type === 'bridge' ? !road.b : road.t !== 1) continue;
     const width = Number.isFinite(road.w) ? Math.max(0, road.w) : 0;
-    const halfWidth = width / 2;
+    const halfWidth = type === 'bridge' ?
+      Math.max(width / 2, 0.75) : Math.min(width, 5) / 2;
+    const firstPoint = road.p[0];
+    const disc = isPoint(firstPoint) && road.p.every(point =>
+      isPoint(point) && point[0] === firstPoint[0] && point[1] === firstPoint[1]);
     maximumReach = Math.max(maximumReach, Math.max(halfWidth, 0.4));
-    const roadSegments = [];
+    const info = { roadIndex, halfWidth, segments: [], buildings: null };
     let previous = null;
-    for (let i = 0; i + 1 < road.p.length; i++) {
-      const a = road.p[i];
-      const b = road.p[i + 1];
-      if (!isPoint(a) || !isPoint(b)) continue;
+    const segmentCount = road.p.length === 1 ? 1 : road.p.length - 1;
+    for (let i = 0; i < segmentCount; i++) {
+      const a = road.p.length === 1 ? road.p[0] : road.p[i];
+      const b = road.p.length === 1 ? road.p[0] : road.p[i + 1];
+      if (!isPoint(a) || !isPoint(b)) {
+        previous = null;
+        continue;
+      }
       const dx = b[0] - a[0];
       const dz = b[1] - a[1];
-      const lengthSquared = dx * dx + dz * dz;
+      const length = Math.hypot(dx, dz);
       const segment = {
-        ax: a[0], az: a[1], bx: b[0], bz: b[1], dx, dz,
-        length: Math.sqrt(lengthSquared), lengthSquared, halfWidth,
-        pointIndex: i, road: roadIndex,
-        startOpen: true, endOpen: true,
+        ax: a[0], az: a[1], bx: b[0], bz: b[1], dx, dz, length, halfWidth,
+        pointIndex: i, disc,
+        startOpen: true, endOpen: true, startExtension: 0, endExtension: 0,
         minX: Math.min(a[0], b[0]), maxX: Math.max(a[0], b[0]),
         minZ: Math.min(a[1], b[1]), maxZ: Math.max(a[1], b[1]),
-        query: 0
+        query: 0, buildings: null
       };
       if (previous != null && previous.pointIndex + 1 === i) {
         previous.endOpen = false;
         segment.startOpen = false;
       }
       previous = segment;
-      roadSegments.push(segment);
+      info.segments.push(segment);
       segments.push(segment);
     }
-    if (roadSegments.length === 0) continue;
-    const first = roadSegments[0];
-    const last = roadSegments[roadSegments.length - 1];
+    if (info.segments.length === 0) continue;
+    roadInfos.push(info);
+    const first = info.segments[0];
+    const last = info.segments[info.segments.length - 1];
     if (first.pointIndex === 0) {
       roadEndpoints.push({ road: roadIndex, segment: first, start: true });
     }
-    if (last.pointIndex + 1 === road.p.length - 1) {
+    if ((road.p.length === 1 && first === last) ||
+        last.pointIndex + 1 === road.p.length - 1) {
       roadEndpoints.push({ road: roadIndex, segment: last, start: false });
     }
   }
@@ -175,39 +220,19 @@ function makeBridgeSegments(roads) {
       break;
     }
   }
-  return { segments, maximumReach };
-}
-
-function makeLaneSegments(roads) {
-  const segments = [];
-  let maximumReach = 0;
-  if (!Array.isArray(roads)) return { segments, maximumReach };
-
-  for (const road of roads) {
-    if (road == null || road.t !== 1 || !Array.isArray(road.p)) continue;
-    const width = Number.isFinite(road.w) ? Math.max(0, road.w) : 0;
-    const halfWidth = Math.min(width, 5) / 2;
-    const reach = Math.max(halfWidth, 0.4);
-    for (let i = 0; i + 1 < road.p.length; i++) {
-      const a = road.p[i];
-      const b = road.p[i + 1];
-      if (!isPoint(a) || !isPoint(b)) continue;
-      maximumReach = Math.max(maximumReach, reach);
-      segments.push({
-        ax: a[0], az: a[1], bx: b[0], bz: b[1], halfWidth,
-        minX: Math.min(a[0], b[0]), maxX: Math.max(a[0], b[0]),
-        minZ: Math.min(a[1], b[1]), maxZ: Math.max(a[1], b[1]),
-        query: 0
-      });
-    }
-  }
-  return { segments, maximumReach };
+  return { segments, roadInfos, maximumReach };
 }
 
 const FREE_DIRECTIONS = [];
 for (let i = 0; i < FREE_SEARCH_DIRECTIONS; i++) {
   const angle = i * Math.PI * 2 / FREE_SEARCH_DIRECTIONS;
   FREE_DIRECTIONS.push({ x: Math.cos(angle), z: Math.sin(angle) });
+}
+
+const DRY_DIRECTIONS = [];
+for (let i = 0; i < DRY_CIRCLE_POINTS; i++) {
+  const angle = i * Math.PI * 2 / DRY_CIRCLE_POINTS;
+  DRY_DIRECTIONS.push({ x: Math.cos(angle), z: Math.sin(angle) });
 }
 
 const TURNS = [];
@@ -228,6 +253,9 @@ export function createCollision(city, extraSolids = []) {
   const source = city != null && typeof city === 'object' ? city : {};
   const grid = new Map();
   const query = { cells: [], token: 0 };
+  const cityBuildings = [];
+  const waterPolygons = [];
+  const buildingCandidates = [];
   let bounds = null;
 
   if (Array.isArray(source.bounds) && source.bounds.length >= 4 &&
@@ -273,8 +301,9 @@ export function createCollision(city, extraSolids = []) {
   }
 
   function indexPolygon(polygon, water, extraSolid = false) {
+    polygon.water = water;
+    polygon.extraSolid = extraSolid;
     if (extraSolid) {
-      polygon.extraSolid = true;
       for (const edge of polygon.edges) edge.extraSolid = true;
     }
     const range = cellRange(polygon);
@@ -309,7 +338,10 @@ export function createCollision(city, extraSolids = []) {
   const buildings = Array.isArray(source.buildings) ? source.buildings : [];
   for (const raw of buildings.filter(building => !isOpenCanopy(building))) {
     const polygon = makePolygon(raw);
-    if (polygon != null) indexPolygon(polygon, false);
+    if (polygon != null) {
+      cityBuildings.push(polygon);
+      indexPolygon(polygon, false);
+    }
   }
   for (const raw of Array.isArray(extraSolids) ? extraSolids : []) {
     const polygon = makePolygon(raw);
@@ -318,12 +350,89 @@ export function createCollision(city, extraSolids = []) {
   const waters = Array.isArray(source.water) ? source.water : [];
   for (const raw of waters) {
     const polygon = makePolygon(raw);
-    if (polygon != null) indexPolygon(polygon, true);
+    if (polygon != null) {
+      waterPolygons.push(polygon);
+      indexPolygon(polygon, true);
+    }
   }
-  const bridges = makeBridgeSegments(source.roads);
+  const bridges = makeStrips(source.roads, 'bridge');
+  const lanes = makeStrips(source.roads, 'lane');
+  for (const segment of bridges.segments) {
+    segment.startExtension = calculateExtension(segment, true, waterPolygons);
+    segment.endExtension = calculateExtension(segment, false, waterPolygons);
+  }
+  for (const segment of lanes.segments) {
+    segment.startExtension = calculateExtension(segment, true, cityBuildings);
+    segment.endExtension = calculateExtension(segment, false, cityBuildings);
+  }
+  for (const info of lanes.roadInfos) findLaneBuildings(info);
   for (const segment of bridges.segments) indexBridge(segment);
-  const lanes = makeLaneSegments(source.roads);
   for (const segment of lanes.segments) indexLane(segment);
+
+  function extensionPointClear(x, z, polygons) {
+    for (const polygon of polygons) {
+      if (pointInRing(x, z, polygon.outer) && !inHole(x, z, polygon)) return false;
+      for (const edge of polygon.edges) {
+        if (distToSegment(x, z, edge.ax, edge.az, edge.bx, edge.bz) < EXTENSION_CLEARANCE) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  function calculateExtension(segment, start, polygons) {
+    if (segment.length === 0) return 0;
+    const direction = start ? -1 : 1;
+    const dx = segment.dx / segment.length * direction;
+    const dz = segment.dz / segment.length * direction;
+    const x = start ? segment.ax : segment.bx;
+    const z = start ? segment.az : segment.bz;
+    for (let step = 0; step <= EXTENSION_STEPS; step++) {
+      const distance = step * 0.1;
+      if (extensionPointClear(x + dx * distance, z + dz * distance, polygons)) {
+        return distance + 0.1;
+      }
+    }
+    return 0;
+  }
+
+  function markLaneBuildings(x, z, buildings) {
+    for (const polygon of cityBuildings) {
+      if (pointInRing(x, z, polygon.outer) && !inHole(x, z, polygon)) {
+        buildings.add(polygon);
+      }
+    }
+  }
+
+  function sampleLaneLine(buildings, ax, az, dx, dz, length) {
+    const steps = Math.ceil(length / 0.1);
+    for (let step = 0; step <= steps; step++) {
+      const distance = Math.min(step * 0.1, length);
+      markLaneBuildings(ax + dx * distance, az + dz * distance, buildings);
+    }
+  }
+
+  function findLaneBuildings(info) {
+    const buildings = new Set();
+    for (const segment of info.segments) {
+      if (segment.length === 0) {
+        markLaneBuildings(segment.ax, segment.az, buildings);
+        continue;
+      }
+      const dx = segment.dx / segment.length;
+      const dz = segment.dz / segment.length;
+      sampleLaneLine(buildings, segment.ax, segment.az, dx, dz, segment.length);
+      if (segment.startOpen && segment.startExtension > 0) {
+        sampleLaneLine(buildings, segment.ax, segment.az, -dx, -dz, segment.startExtension);
+      }
+      if (segment.endOpen && segment.endExtension > 0) {
+        sampleLaneLine(buildings, segment.bx, segment.bz, dx, dz, segment.endExtension);
+      }
+    }
+    info.buildings = buildings;
+    for (const segment of info.segments) segment.buildings = buildings;
+  }
 
   function nearbyCells(x, z, radius) {
     query.cells.length = 0;
@@ -364,81 +473,118 @@ export function createCollision(city, extraSolids = []) {
     return false;
   }
 
-  function inSolid(x, z) {
-    if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
-    const cells = nearbyCells(x, z, CELL_PADDING);
-    let buildingBlocked = false;
+  function solidBlocked(x, z, r) {
+    if (!Number.isFinite(x) || !Number.isFinite(z) || !isRadius(r)) return false;
+    buildingCandidates.length = 0;
     let extraSolidBlocked = false;
+    const cells = nearbyCells(x, z, r + CELL_PADDING);
     for (const cell of cells) {
       for (const polygon of cell.solids) {
         if (polygon.query === query.token) continue;
-        polygon.query = query.token;
         if (pointInRing(x, z, polygon.outer) && !inHole(x, z, polygon)) {
           if (polygon.extraSolid) extraSolidBlocked = true;
-          else buildingBlocked = true;
+          else {
+            polygon.query = query.token;
+            buildingCandidates.push(polygon);
+          }
+        }
+      }
+      if (r > 0) {
+        for (const edge of cell.edges) {
+          if (edge.query === query.token) continue;
+          edge.query = query.token;
+          if (distToSegment(x, z, edge.ax, edge.az, edge.bx, edge.bz) < r) {
+            const polygon = edge.polygon;
+            if (polygon == null) continue;
+            if (polygon.extraSolid || edge.extraSolid) extraSolidBlocked = true;
+            else if (polygon.query !== query.token) {
+              polygon.query = query.token;
+              buildingCandidates.push(polygon);
+            }
+          }
         }
       }
     }
     if (extraSolidBlocked) return true;
-    if (buildingBlocked && !inLane(x, z, 0)) return true;
+    for (let i = 0; i < buildingCandidates.length; i++) {
+      if (!laneAllowsBuilding(x, z, buildingCandidates[i], r)) return true;
+    }
     return false;
   }
 
-  function onBridge(x, z, r = 0) {
-    if (!Number.isFinite(x) || !Number.isFinite(z) || !isRadius(r) ||
-        bridges.segments.length === 0) {
+  function inSolid(x, z) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+    return solidBlocked(x, z, 0);
+  }
+
+  function onBridge(x, z) {
+    if (!Number.isFinite(x) || !Number.isFinite(z) || bridges.segments.length === 0) {
       return false;
     }
-    const cells = nearbyCells(x, z, bridges.maximumReach + 0.5 + CELL_PADDING);
+    const cells = nearbyCells(x, z, bridges.maximumReach + MAX_EXTENSION + CELL_PADDING);
     for (const cell of cells) {
       for (const segment of cell.bridges) {
         if (segment.query === query.token) continue;
         segment.query = query.token;
-        const limit = Math.max(segment.halfWidth - r, 0.4);
-        if (segment.length === 0) {
-          if (Math.hypot(x - segment.ax, z - segment.az) <= limit) return true;
+        if (pointInStrip(segment, x, z, segment.halfWidth)) return true;
+      }
+    }
+    return false;
+  }
+
+  function laneStripAt(x, z, r, polygon) {
+    if (!Number.isFinite(x) || !Number.isFinite(z) || !isRadius(r) ||
+        lanes.segments.length === 0) {
+      return false;
+    }
+    const cells = nearbyCells(x, z, lanes.maximumReach + MAX_EXTENSION + CELL_PADDING);
+    for (const cell of cells) {
+      for (const segment of cell.lanes) {
+        if (segment.query === query.token) continue;
+        segment.query = query.token;
+        if (polygon != null &&
+            (segment.buildings == null || !segment.buildings.has(polygon))) {
           continue;
         }
-
-        const offsetX = x - segment.ax;
-        const offsetZ = z - segment.az;
-        const along = (offsetX * segment.dx + offsetZ * segment.dz) / segment.length;
-        const sideways = Math.abs(offsetX * segment.dz - offsetZ * segment.dx) / segment.length;
-        if (along >= 0 && along <= segment.length) {
-          if (sideways <= limit) return true;
-        } else if (along < 0) {
-          if (segment.startOpen) {
-            if (sideways <= limit && -along <= 0.5) return true;
-          } else if (Math.hypot(offsetX, offsetZ) <= limit) {
-            return true;
-          }
-        } else if (segment.endOpen) {
-          if (sideways <= limit && along - segment.length <= 0.5) return true;
-        } else {
-          const endX = x - segment.bx;
-          const endZ = z - segment.bz;
-          if (Math.hypot(endX, endZ) <= limit) return true;
+        if (pointInStrip(segment, x, z, Math.max(segment.halfWidth - r, 0.4))) {
+          return true;
         }
       }
     }
     return false;
   }
 
-  function inLane(x, z, r) {
-    if (!Number.isFinite(x) || !Number.isFinite(z) || !isRadius(r) ||
-        lanes.segments.length === 0) {
-      return false;
-    }
-    const cells = nearbyCells(x, z, lanes.maximumReach + CELL_PADDING);
+  function inLane(x, z, r = 0) {
+    return laneStripAt(x, z, r, null);
+  }
+
+  function laneAllowsBuilding(x, z, polygon, r) {
+    return laneStripAt(x, z, r, polygon);
+  }
+
+  function nearWaterEdge(x, z, r) {
+    if (r <= 0) return false;
+    const cells = nearbyCells(x, z, r + CELL_PADDING);
     for (const cell of cells) {
-      for (const segment of cell.lanes) {
-        if (segment.query === query.token) continue;
-        segment.query = query.token;
-        const reach = Math.max(segment.halfWidth - r, 0.4);
-        if (distToSegment(x, z, segment.ax, segment.az, segment.bx, segment.bz) <= reach) {
-          return true;
-        }
+      for (const edge of cell.waterEdges) {
+        if (edge.query === query.token) continue;
+        edge.query = query.token;
+        if (distToSegment(x, z, edge.ax, edge.az, edge.bx, edge.bz) < r) return true;
       }
+    }
+    return false;
+  }
+
+  function waterBlocks(x, z, r) {
+    const centreWater = isWater(x, z);
+    if (!centreWater && (r <= 0 || !nearWaterEdge(x, z, r))) return false;
+    if (centreWater && !onBridge(x, z)) return true;
+    if (r === 0) return false;
+    for (let i = 0; i < DRY_CIRCLE_POINTS; i++) {
+      const direction = DRY_DIRECTIONS[i];
+      const pointX = x + direction.x * r;
+      const pointZ = z + direction.z * r;
+      if (isWater(pointX, pointZ) && !onBridge(pointX, pointZ)) return true;
     }
     return false;
   }
@@ -450,52 +596,8 @@ export function createCollision(city, extraSolids = []) {
          z < bounds.zmin + r || z > bounds.zmax - r)) {
       return false;
     }
-
-    const cells = nearbyCells(x, z, r + CELL_PADDING);
-    let water = false;
-    let buildingBlocked = false;
-    let extraSolidBlocked = false;
-    for (const cell of cells) {
-      for (const polygon of cell.solids) {
-        if (polygon.query === query.token) continue;
-        polygon.query = query.token;
-        if (pointInRing(x, z, polygon.outer) && !inHole(x, z, polygon)) {
-          if (polygon.extraSolid) extraSolidBlocked = true;
-          else buildingBlocked = true;
-        }
-      }
-      if (r > 0) {
-        for (const edge of cell.edges) {
-          if (edge.query === query.token) continue;
-          edge.query = query.token;
-          if (distToSegment(x, z, edge.ax, edge.az, edge.bx, edge.bz) < r) {
-            if (edge.extraSolid) extraSolidBlocked = true;
-            else buildingBlocked = true;
-          }
-        }
-      }
-      for (const polygon of cell.waters) {
-        if (polygon.query === query.token) continue;
-        polygon.query = query.token;
-        if (pointInRing(x, z, polygon.outer) && !inHole(x, z, polygon)) water = true;
-      }
-    }
-    if (!water && r > 0) {
-      for (const cell of cells) {
-        for (const edge of cell.waterEdges) {
-          if (edge.query === query.token) continue;
-          edge.query = query.token;
-          if (distToSegment(x, z, edge.ax, edge.az, edge.bx, edge.bz) < r) {
-            water = true;
-            break;
-          }
-        }
-        if (water) break;
-      }
-    }
-    if (extraSolidBlocked) return false;
-    if (buildingBlocked && !inLane(x, z, r)) return false;
-    return !water || onBridge(x, z, r);
+    if (solidBlocked(x, z, r)) return false;
+    return !waterBlocks(x, z, r);
   }
 
   function findFree(x, z, r) {
