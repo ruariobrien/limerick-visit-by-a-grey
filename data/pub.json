@@ -1,0 +1,147 @@
+{
+  "banter": [
+    "Sit in there beside us, small fella. You're blocking nobody, sure there's nothing of you.",
+    "That's the best seat in the house you have. You can see the castle and the till.",
+    "You're very welcome to Limerick. If anyone says otherwise, send them to me.",
+    "First pint in Ireland? Take your time with it. It took the barman long enough.",
+    "My brother saw a flying saucer in 1982. Nobody believed him. He'll be raging he's not here.",
+    "Don't mind the rain. It's only there so we appreciate the pub.",
+    "We'd a fella in from Tipperary last week and he was harder to understand than yourself.",
+    "The chowder here would bring you back from anywhere. Ask it nicely and it'd bring you home.",
+    "You should have seen this place the night Munster beat the All Blacks. You'd have got up and danced.",
+    "Are you staying long? There's a quiz Thursday. We're short one for the science round.",
+    "Good man yourself. Any friend of the barman's is a friend of mine, and he hasn't many.",
+    "If you're stuck for a bed, my sister has a spare room. She'd only love the company.",
+    "Sláinte! That means health. You look like you could do with some, no offence.",
+    "That fiddler has been playing the same three tunes since the Pope came. We wouldn't change him.",
+    "You picked a great night. Mind you, we say that every night."
+  ],
+  "cheers": [
+    "Sláinte!",
+    "Good luck!",
+    "Sláinte mhaith!",
+    "Get that into you!"
+  ],
+  "chats": [
+    {
+      "turns": [
+        {
+          "ask": "Well, and where are you from yourself?",
+          "options": [
+            { "say": "A small planet, forty light years that way.", "reply": "Forty light years! And you found parking. Fair play to you." },
+            { "say": "Not from round here.", "reply": "Sure neither is himself beside me. He's from Clare. We let him stay." },
+            { "say": "I am one of the Hogans.", "reply": "I knew it! I knew that head. You're the image of your grandfather." }
+          ]
+        },
+        {
+          "ask": "And tell me, what do you make of Limerick?",
+          "options": [
+            { "say": "It rains. I like it anyway.", "reply": "That's the nicest thing anyone's said about us all week. Barman, look after this fella." },
+            { "say": "The castle is an excellent landing pad.", "reply": "Eight hundred years it's been waiting for the right visitor. You'll have to sign the book." },
+            { "say": "Everyone talks to me.", "reply": "Ah, we'd talk to a lamp post. You're a great improvement on the lamp post." }
+          ]
+        }
+      ]
+    },
+    {
+      "turns": [
+        {
+          "ask": "Do ye have music at all, where you're from?",
+          "options": [
+            { "say": "We hum. At one frequency. For days.", "reply": "That's a slow air, so. We've an uncle does the same after Christmas dinner." },
+            { "say": "Nothing like this.", "reply": "Nowhere has anything like this. That's forty years of practice and no lessons." },
+            { "say": "What is the round drum called?", "reply": "The bodhrán. You play it with a stick, and the best ones play it with a penknife. To be played, that is." }
+          ]
+        },
+        {
+          "ask": "Would you give us a song yourself, would you?",
+          "options": [
+            { "say": "I only know the hum.", "reply": "Hum away! We'll put a chorus on it. Everything here ends up with a chorus." },
+            { "say": "I will listen. I am recording.", "reply": "Recording! Lads, we're going out live to the galaxy. Somebody tune that fiddle." },
+            { "say": "Teach me one.", "reply": "Press G and we'll start you on \u201cThe Wild Rover\u201d. You clap four times after \u201cnever\u201d. That's the hard part." }
+          ]
+        }
+      ]
+    },
+    {
+      "turns": [
+        {
+          "ask": "Do you follow the hurling at all?",
+          "options": [
+            { "say": "What is hurling?", "reply": "What is hurling! It's the fastest game on grass, and Limerick are the best at it. That's all you need for the quiz." },
+            { "say": "Up Limerick?", "reply": "UP LIMERICK! Did ye hear that? Two words of English and he has the right two." },
+            { "say": "I prefer rugby.", "reply": "Then you're in the right county twice. Thomond Park is only up the road. Mind your ears." }
+          ]
+        },
+        {
+          "ask": "You have the height for a corner-forward. Would you tog out for us Sunday?",
+          "options": [
+            { "say": "I can hover. Is that allowed?", "reply": "There's nothing in the rule book against it. I checked the time the Cork fella seemed to." },
+            { "say": "I have no boots.", "reply": "Nor feet for them, by the look of it. We'll put you in goal and hope." },
+            { "say": "Will there be sandwiches?", "reply": "There will, and tea out of a big pot. Now you understand the whole of the GAA." }
+          ]
+        }
+      ]
+    },
+    {
+      "turns": [
+        {
+          "ask": "Is it true what they say, that ye've been watching us for years?",
+          "options": [
+            { "say": "Yes. Mostly the weather forecast.", "reply": "And you came anyway! You're either very brave or the forecast was wrong again." },
+            { "say": "Only on Sunday nights.", "reply": "Then you've seen the Late Late and you know the worst of us. Still came. Fair play." },
+            { "say": "We could not find the remote.", "reply": "Forty light years and it's the same story. It's down the side of the couch. It always is." }
+          ]
+        },
+        {
+          "ask": "And what'll you tell them about us, when you go home?",
+          "options": [
+            { "say": "That the natives are friendly.", "reply": "Ah stop. You'll have the whole planet over, and we've only the one spare stool." },
+            { "say": "That the pint takes two minutes to pour.", "reply": "A hundred and nineteen seconds, and worth every one. Write that down exactly." },
+            { "say": "That I am coming back.", "reply": "You'd better. Your name's going on that crate. Barman, get the marker." }
+          ]
+        }
+      ]
+    },
+    {
+      "turns": [
+        {
+          "ask": "Have you eaten? You've the look of someone who hasn't.",
+          "options": [
+            { "say": "I had ice on the ship.", "reply": "Ice! God help us. Press O there and get the chowder, before I ring your mother." },
+            { "say": "What do you recommend?", "reply": "The chowder if you're cold, the fish if you're hungry, the bacon and cabbage if you're homesick. So, the chowder." },
+            { "say": "I have two stomachs.", "reply": "Then you'll have the chowder AND the chips, and you'll still not beat my cousin Declan." }
+          ]
+        },
+        {
+          "ask": "And who's minding the spaceship while you're in here?",
+          "options": [
+            { "say": "It is locked.", "reply": "It's inside the castle walls. If that's not safe, nothing is. They kept Cromwell's crowd out for months." },
+            { "say": "The pigeons.", "reply": "Ah, you'll be grand so. The Limerick pigeon fears nothing and misses nothing." },
+            { "say": "Nobody. Should I worry?", "reply": "Not at all. The worst that'll happen is someone leaves a note asking for a spin in it." }
+          ]
+        }
+      ]
+    },
+    {
+      "turns": [
+        {
+          "ask": "Do you know why it's called the Curragower?",
+          "options": [
+            { "say": "No. Tell me.", "reply": "After the Curragower Falls, the rapids out there in the Shannon, right under the castle. You can hear them when the music stops. So, never." },
+            { "say": "After a famous alien?", "reply": "Ha! Not yet. It's the rapids in the river outside. But stay till closing and we'll see about a plaque." },
+            { "say": "After the owner's dog.", "reply": "That's the best wrong answer we've had all year. It's the falls in the river. The dog is called Sarsfield." }
+          ]
+        },
+        {
+          "ask": "You'd see the castle lovely from that terrace. Did you look?",
+          "options": [
+            { "say": "I parked in it.", "reply": "You parked in King John's Castle. I've been thirty years trying to park near it." },
+            { "say": "It was raining.", "reply": "It was. It'll be raining tomorrow as well. The castle looks better wet, we always say." },
+            { "say": "The view is better from in here.", "reply": "Spoken like a local. Barman! He's one of our own." }
+          ]
+        }
+      ]
+    }
+  ]
+}

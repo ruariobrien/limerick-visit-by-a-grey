@@ -573,9 +573,12 @@ export function createSaucer(target) {
   let time = 0;
   let finished = false;
   let alienShown = false;
+  // Seconds since take-off began, or null while the saucer is not leaving.
+  let leaving = null;
 
   function updateLights() {
-    const parkedMix = finished ? 1 : smoothstep(LANDING_TIME - 0.6, LANDING_TIME, time);
+    const parkedMix = leaving !== null ? 1 - smoothstep(0, 1, leaving)
+      : finished ? 1 : smoothstep(LANDING_TIME - 0.6, LANDING_TIME, time);
     const colours = rimLights.instanceColor.array;
     for (let i = 0; i < LIGHT_COUNT; i++) {
       const wave = 0.5 + 0.5 * Math.sin(time * 5 - i * TAU / LIGHT_COUNT);
@@ -637,7 +640,24 @@ export function createSaucer(target) {
       craft.rotation.set(0, 0, 0);
     }
 
-    const legT = finished ? 1 : smoother((time - LEGS_START) / (SETTLE_END - LEGS_START));
+    let legT = finished ? 1 : smoother((time - LEGS_START) / (SETTLE_END - LEGS_START));
+    let rampT = finished ? 1 : smoother((time - RAMP_START) / (RAMP_END - RAMP_START));
+    if (leaving !== null) {
+      // Ramp up, lift to the hover, legs in, and away over the river.
+      rampT = 1 - smoother(clamp01(leaving / 1.1));
+      const rise = smoother(clamp01((leaving - 1.2) / 2.2));
+      legT = 1 - smoother(clamp01((leaving - 2) / 1.6));
+      const away = clamp01((leaving - 3.6) / 5);
+      const flight = away * away * away;
+      const wobble = rise * (1 - away);
+      craft.position.set(
+        START_X * flight * 1.5 + wobble * Math.sin(leaving * 2.3) * 0.25,
+        PARKED_CENTER_Y + (HOVER_CENTER_Y - PARKED_CENTER_Y) * rise + flight * 260,
+        START_Z * flight * 1.5 + wobble * Math.cos(leaving * 1.9) * 0.2
+      );
+      craft.rotation.set(wobble * Math.sin(leaving * 2.7) * 0.04, leaving * 0.4 * rise,
+        wobble * Math.cos(leaving * 3.1) * 0.05 + flight * 0.25);
+    }
     const legAngle = LEG_FOLDED_ANGLE +
       (LEG_DEPLOYED_ANGLE - LEG_FOLDED_ANGLE) * legT;
     for (let i = 0; i < legSwings.length; i++) {
@@ -645,7 +665,6 @@ export function createSaucer(target) {
       legFeet[i].rotation.z = -legAngle;
     }
 
-    const rampT = finished ? 1 : smoother((time - RAMP_START) / (RAMP_END - RAMP_START));
     ramp.rotation.x = -RAMP_ANGLE * rampT;
     ramp.scale.z = RAMP_FOLDED_SCALE + (1 - RAMP_FOLDED_SCALE) * rampT;
 
@@ -677,6 +696,7 @@ export function createSaucer(target) {
   function update(dt) {
     const delta = Number.isFinite(dt) ? Math.max(0, dt) : 0;
     time += delta;
+    if (leaving !== null) leaving += delta;
     if (!finished && time >= LANDING_TIME - 1e-8) {
       finished = true;
       alienShown = true;
@@ -690,10 +710,20 @@ export function createSaucer(target) {
     applyPose();
   }
 
+  function depart() {
+    finished = true;
+    if (leaving === null) leaving = 0;
+    applyPose();
+  }
+
   const api = {
     group,
     update,
     skip,
+    depart,
+    get leaving() {
+      return leaving !== null;
+    },
     exit,
     solids,
     get done() {

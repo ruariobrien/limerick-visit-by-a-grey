@@ -57,7 +57,7 @@ function seeded(seed) {
   };
 }
 
-test('local and world coordinates round-trip at all four places', () => {
+test('local and world coordinates round-trip at every place', () => {
   for (const place of RIVER_STEPS) {
     for (const [s, t] of [[0, 0], [3.2, 1.7], [-4.1, 8.3]]) {
       const [x, z] = toWorld(place, s, t);
@@ -68,9 +68,9 @@ test('local and world coordinates round-trip at all four places', () => {
   }
 });
 
-test('step entrances leave kerb gaps at all four places', () => {
+test('step entrances leave kerb gaps at every place', () => {
   const entrances = stepEntrances();
-  ok(entrances.length === 4, 'there should be four step entrances');
+  ok(entrances.length === RIVER_STEPS.length && entrances.length === 5, 'there should be five step entrances');
   for (let i = 0; i < RIVER_STEPS.length; i++) {
     const place = RIVER_STEPS[i];
     const [a, b] = entrances[i].p;

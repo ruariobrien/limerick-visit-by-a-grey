@@ -14,6 +14,7 @@ import { PARK_SOLIDS } from './peoples-park.js';
 import { heightAt, stepRoads, stepRailings } from './river-steps-logic.js';
 import { createTerrain } from './terrain-logic.js';
 import { drape } from './drape.js';
+import { PUB_SOLIDS } from './pub-logic.js';
 
 const DEFAULT_CAMERA_POSITION = new THREE.Vector3(-8, 30, -120);
 const DEFAULT_LOOK_AT = new THREE.Vector3(0, 0, 0);
@@ -152,6 +153,14 @@ async function main() {
     throw new Error('Dialogue data is not a valid lines object.');
   }
 
+  setLoading('Loading the pub…');
+  const pubResponse = await fetch('./data/pub.json');
+  if (!pubResponse.ok) throw new Error(`Pub data could not be loaded (HTTP ${pubResponse.status}).`);
+  const pubData = await pubResponse.json();
+  if (pubData == null || !Array.isArray(pubData.banter) || !Array.isArray(pubData.chats)) {
+    throw new Error('Pub data is not a valid pub object.');
+  }
+
   setLoading('Loading the hills…');
   const terrainResponse = await fetch('./data/terrain.json');
   if (!terrainResponse.ok) throw new Error(`Terrain data could not be loaded (HTTP ${terrainResponse.status}).`);
@@ -194,6 +203,7 @@ async function main() {
     ...MONUMENT_SOLIDS,
     ...MARKET_SOLIDS,
     ...PARK_SOLIDS,
+    ...PUB_SOLIDS,
     ...saucer.solids,
     ...cityWallPieces(cityData)
   ]);
@@ -212,7 +222,8 @@ async function main() {
       bounds: cityData.bounds,
       groundAt,
       lines,
-      roads: cityData.roads
+      roads: cityData.roads,
+      pubData
     });
     Object.assign(window.__game, {
       world,
@@ -240,7 +251,7 @@ async function main() {
       if (game) game.update(dt);
       else saucer.update(dt);
       environment.update(dt, game ? game.focus : view.target);
-      rain.update(dt, camera.position, terrain.heightAt, game ? groundAt(game.player.position.x, game.player.position.z) : 0);
+      if (!(game && game.indoors)) rain.update(dt, camera.position, terrain.heightAt, game ? groundAt(game.player.position.x, game.player.position.z) : 0);
       renderer.render(scene, camera);
 
       if (firstFrame) {

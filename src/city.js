@@ -15,9 +15,11 @@ import { buildArchways } from './archways.js';
 import { buildStreetFronts } from './street-fronts.js';
 import { buildRiverSteps } from './river-steps.js';
 import { orderGroundLayers } from './ground-layers.js';
+import { PUB_SKIP } from './pub-logic.js';
 
 // These buildings have their own model; collision still uses the city outlines.
-const HERITAGE = new Set([87651393, 7374756, -7382063, 87651394, -1612941, ...CHURCH_IDS]);
+// The last two are the houses that became the Curragower.
+const HERITAGE = new Set([87651393, 7374756, -7382063, 87651394, -1612941, ...CHURCH_IDS, ...PUB_SKIP]);
 
 export function buildCity(city) {
   const group = new THREE.Group();

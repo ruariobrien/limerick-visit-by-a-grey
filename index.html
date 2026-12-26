@@ -23,7 +23,7 @@
     <h1 id="title-heading">Limerick</h1>
     <p>A small grey visitor is about to land.</p>
     <button id="land-button" type="button">Land in Limerick</button>
-    <p class="title-keys">WASD / arrows walk · Shift run · Click, then move the mouse · V view · M world · R gate · X / E history · H help</p>
+    <p class="title-keys">WASD / arrows walk · Shift run · Click, then move the mouse · V view · M world · R gate · X / E history · F hello · L fly home · H help</p>
   </section>
 
   <section id="help" class="panel help-panel" aria-label="Controls" hidden>
@@ -35,10 +35,22 @@
       <strong>R</strong> castle gate<br>
       <strong>X / E</strong>  close / open the history panel<br>
       <strong>F</strong> say hello<br>
+      <strong>Enter</strong> go into the pub, at its door<br>
+      <strong>L</strong> fly home<br>
       <strong>H</strong> hide help</p>
   </section>
 
   <div id="height" class="panel height-panel" role="status" aria-live="polite" hidden></div>
+  <div id="pub-hint" class="panel" role="status" hidden><strong>Enter</strong> · go in for a pint</div>
+  <button id="leave-button" type="button" hidden>Fly home (L)</button>
+  <section id="farewell" aria-labelledby="farewell-heading" hidden>
+    <h1 id="farewell-heading">Thank you for the memories, Limerick.</h1>
+    <p id="farewell-text"></p>
+    <ul id="farewell-list"></ul>
+    <p class="farewell-sign">Slán go fóill — goodbye for now.</p>
+    <button id="again-button" type="button">Land again</button>
+  </section>
+  <div id="fade" aria-hidden="true"></div>
   <div id="skip" class="panel skip-panel" role="status" hidden>Space to skip</div>
 
   <div id="loading" role="status" aria-live="polite">

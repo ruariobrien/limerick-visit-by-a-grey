@@ -573,3 +573,159 @@ body {
 [hidden] {
   display: none !important;
 }
+
+#pub-hint,
+#pub-panel,
+#leave-button,
+#farewell {
+  position: fixed;
+  z-index: 4;
+  box-sizing: border-box;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 0.5rem;
+  background: rgb(20 28 30 / 88%);
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 25%);
+  color: #f7f1e8;
+}
+
+#pub-hint {
+  bottom: 4.5rem;
+  left: 50%;
+  padding: 0.5rem 0.9rem;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+#pub-panel {
+  bottom: 1rem;
+  left: 1rem;
+  width: min(30rem, calc(100% - 2rem));
+  padding: 0.8rem 1rem;
+  border-color: rgb(226 189 98 / 45%);
+  pointer-events: none;
+}
+
+#pub-panel h2 {
+  margin: 0 0 0.3rem;
+  color: #e2bd62;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.15rem;
+  letter-spacing: 0.06em;
+}
+
+#pub-panel p {
+  margin: 0.3rem 0;
+  line-height: 1.35;
+}
+
+#pub-panel .pub-tune,
+#pub-panel .pub-keys {
+  color: #d5dedd;
+  font-size: 0.8rem;
+}
+
+#pub-panel .pub-log {
+  min-height: 1.35em;
+  font-style: italic;
+}
+
+#pub-panel .pub-answers {
+  margin: 0.4rem 0;
+  padding: 0.45rem 0.6rem 0.45rem 2rem;
+  border-radius: 0.4rem;
+  background: rgb(226 189 98 / 14%);
+  line-height: 1.4;
+}
+
+#pub-panel .pub-answers li::marker {
+  color: #e2bd62;
+  font-weight: 700;
+}
+
+#leave-button {
+  bottom: 2.6rem;
+  left: 50%;
+  padding: 0.4rem 0.8rem;
+  transform: translateX(-50%);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+#leave-button:hover,
+#leave-button:focus-visible {
+  border-color: #e2bd62;
+}
+
+#farewell {
+  top: 50%;
+  left: 50%;
+  z-index: 6;
+  width: min(34rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow: auto;
+  padding: 1.4rem 1.6rem;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  animation: farewell-in 1.2s ease both;
+}
+
+#farewell h1 {
+  margin: 0 0 0.6rem;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.7rem;
+  line-height: 1.2;
+}
+
+#farewell p {
+  margin: 0.5rem 0;
+  line-height: 1.45;
+}
+
+#farewell ul {
+  margin: 0.9rem 0;
+  padding: 0;
+  list-style: none;
+  color: #d5dedd;
+  line-height: 1.6;
+}
+
+#farewell .farewell-sign {
+  color: #e2bd62;
+  font-style: italic;
+}
+
+#farewell button {
+  margin-top: 0.6rem;
+  padding: 0.5rem 1.1rem;
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 0.4rem;
+  background: #2c5a48;
+  color: #f7f1e8;
+  font: inherit;
+  cursor: pointer;
+}
+
+@keyframes farewell-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+#fade {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  background: #0b0f10;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+#fade.is-dark {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #fade { transition: none; }
+  #farewell { animation: none; }
+}

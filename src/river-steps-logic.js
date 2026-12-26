@@ -11,6 +11,12 @@ export const RIVER_STEPS = [
     name: 'Sarsfield Bridge', origin: [-258.98, 530.61],
     along: [0.7196, -0.6944], out: [-0.6944, -0.7196]
   },
+  // The flight on the downstream side of the bridge's city end, down towards Harvey's Quay.
+  // It runs the other way along the bank, so its two axes are mirrored.
+  {
+    name: "Harvey's Quay", origin: [-272.35, 544.06],
+    along: [0.5145, 0.8575], out: [-0.8575, 0.5145]
+  },
   {
     name: 'Hunt Museum', origin: [29.19, 361.23],
     along: [-0.2853, 0.9585], out: [-0.9585, -0.2853]

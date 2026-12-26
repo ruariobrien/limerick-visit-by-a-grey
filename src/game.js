@@ -7,6 +7,10 @@ import { createCompass } from './compass.js';
 import { createSiteMarkers } from './site-markers.js';
 import { createDiscoveries, createVisit, pickSite } from './sites-logic.js';
 import { createLocals } from './locals.js';
+import { createPub } from './pub.js';
+import { createPubMusic } from './pub-music.js';
+import { nearDoor, earshot, leavePoint, doorPoint } from './pub-logic.js';
+import { createFarewell } from './farewell.js';
 
 const MAX_DELTA = 0.1;
 const TITLE_RADIUS = 80;
@@ -18,6 +22,10 @@ function readStart(exit) {
   if (typeof window === 'undefined' || !window.location) return null;
   const query = new URLSearchParams(window.location.search);
   const at = query.get('at');
+  if (query.has('pub')) {
+    const door = doorPoint();
+    return { x: door.x, z: door.z, yaw: 0, pub: true };
+  }
   if (at === null && !query.has('skip')) return null;
   if (at === null) return { x: exit.x, z: exit.z, yaw: 0 };
 
@@ -36,7 +44,7 @@ function readStart(exit) {
   };
 }
 
-export function createGame({ camera, scene, element, world, castle, saucer, alien, sites, bounds, groundAt, lines, roads }) {
+export function createGame({ camera, scene, element, world, castle, saucer, alien, sites, bounds, groundAt, lines, roads, pubData }) {
   const titlePanel = document.getElementById('title');
   const helpPanel = document.getElementById('help');
   const heightPanel = document.getElementById('height');
@@ -102,6 +110,78 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   scene.add(markers.group);
   locals = createLocals({ scene, camera, world, roads, lines, groundAt });
 
+  const music = createPubMusic();
+  const pub = createPub({ scene, camera, groundAt, data: pubData, music });
+  const pubHint = document.getElementById('pub-hint');
+  const fade = document.getElementById('fade');
+  const leaveButton = document.getElementById('leave-button');
+  const farewell = createFarewell(document.getElementById('farewell'));
+  let switching = false, leaveArmed = 0, leavingTime = 0, songs = 0;
+
+  // Darkens the picture, makes the change behind it, and lights it again.
+  function behindFade(change) {
+    if (switching) return;
+    switching = true;
+    fade.classList.add('is-dark');
+    window.setTimeout(() => {
+      change();
+      switching = false;
+      fade.classList.remove('is-dark');
+    }, 330);
+  }
+
+  function goIntoPub() {
+    state = 'pub';
+    player.enabled = false;
+    input.releaseKeys();
+    input.takeLook();
+    pub.enter(alien);
+    updatePanels(true);
+  }
+
+  function comeOutOfPub() {
+    pub.leave();
+    const out = leavePoint();
+    state = 'playing';
+    player.teleport(out.x, out.z, out.yaw);
+    player.enabled = true;
+    alien.group.position.copy(player.position);
+    alien.group.rotation.y = player.bodyYaw;
+    input.takeLook();
+    updateVisit();
+    updatePanels(true);
+  }
+
+  function atPubDoor() {
+    return state === 'playing' && cameras.mode !== 'world' &&
+      nearDoor(alien.group.position.x, alien.group.position.z);
+  }
+
+  // Back to the saucer and away. Asked twice, so that nobody leaves by accident.
+  function askToLeave() {
+    if (state !== 'playing' || switching) return;
+    if (leaveArmed <= 0) {
+      leaveArmed = 5;
+      leaveButton.textContent = 'Sure? Press L again to fly home';
+      return;
+    }
+    leaveArmed = 0;
+    behindFade(() => {
+      if (cameras.mode === 'world') cameras.toggleWorld(player);
+      state = 'leaving';
+      leavingTime = 0;
+      player.enabled = false;
+      input.capture(false);
+      if (document.exitPointerLock) document.exitPointerLock();
+      alien.group.visible = false;
+      saucer.depart();
+      camera.position.set(-24, 1.8, -21);
+      landingLook.copy(courtyardTarget);
+      camera.lookAt(landingLook);
+      updatePanels(true);
+    });
+  }
+
   function updateGuidance(dt) {
     const playing = state === 'playing';
     const inWorld = playing && cameras.mode === 'world';
@@ -116,6 +196,9 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   function updatePanels(immediate = false, dt = 0) {
     titlePanel.hidden = state !== 'title';
     skipPanel.hidden = state !== 'landing';
+    pubHint.hidden = !atPubDoor() || switching;
+    leaveButton.hidden = state !== 'playing';
+    if (leaveArmed <= 0 && leaveButton.textContent !== 'Fly home (L)') leaveButton.textContent = 'Fly home (L)';
     const inWorld = state === 'playing' && cameras.mode === 'world';
     const cardVisible = isCardVisible();
     const hintVisible = state === 'playing' && !inWorld && !visit.open && visit.site !== null;
@@ -226,8 +309,27 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   }
 
   input.onPress('Enter', () => {
+    music.unlock();
     if (state === 'title') startLanding();
     else if (state === 'landing') skipLanding();
+    else if (state === 'pub') behindFade(comeOutOfPub);
+    else if (atPubDoor()) behindFade(goIntoPub);
+  });
+  input.onPress('KeyP', () => { if (state === 'pub' && !switching) pub.pint(); });
+  input.onPress('KeyO', () => { if (state === 'pub' && !switching) pub.food(); });
+  input.onPress('KeyG', () => {
+    if (state !== 'pub' || switching) return;
+    const before = music.singing;
+    pub.sing();
+    if (!before && music.singing) songs++;
+  });
+  ['Digit1', 'Digit2', 'Digit3'].forEach((code, index) => {
+    input.onPress(code, () => { if (state === 'pub' && !switching) pub.answer(index); });
+  });
+  input.onPress('KeyL', askToLeave);
+  leaveButton.addEventListener('click', () => {
+    leaveButton.blur();
+    askToLeave();
   });
   input.onPress('Space', () => {
     if (state === 'landing') skipLanding();
@@ -259,7 +361,8 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   input.onPress('KeyX', closeVisit);
   input.onPress('KeyE', openVisit);
   input.onPress('KeyF', () => {
-    if (state === 'playing' && cameras.mode !== 'world') locals.ask();
+    if (state === 'pub') { if (!switching) pub.chat(); }
+    else if (state === 'playing' && cameras.mode !== 'world') locals.ask();
   });
   input.onPress('KeyR', () => {
     if (state === 'playing') {
@@ -272,6 +375,7 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   });
 
   startButton.addEventListener('click', () => {
+    music.unlock();
     if (state === 'title') startLanding();
   });
   element.addEventListener('click', () => {
@@ -285,6 +389,8 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   if (start) {
     saucer.skip();
     showPlayer(start.x, start.z, start.yaw, false);
+    // For looking at the pub without the walk: ?pub starts at the bar.
+    if (start.pub) goIntoPub();
   } else {
     updateTitleCamera();
     updatePanels(true);
@@ -299,6 +405,23 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
     } else if (state === 'landing') {
       updateLanding(step);
       if (saucer.done) finishLanding();
+    } else if (state === 'pub') {
+      pub.update(step, input, alien);
+      focus.copy(pub.focus);
+    } else if (state === 'leaving') {
+      leavingTime += step;
+      saucer.update(step);
+      saucerCraft.getWorldPosition(saucerPosition);
+      landingLook.lerp(saucerPosition, 1 - Math.exp(-LANDING_LOOK_RATE * step));
+      camera.position.set(-24, 1.8, -21);
+      camera.lookAt(landingLook);
+      focus.copy(courtyardTarget);
+      if (leavingTime > 4.5) {
+        farewell.show({
+          found: discoveries.count, total: discoveries.total,
+          pints: pub.tab.pints, dishes: pub.tab.dishes, songs
+        });
+      }
     } else {
       player.enabled = cameras.mode !== 'world';
       player.update(step);
@@ -312,6 +435,10 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
       focus.copy(cameras.focus);
     }
 
+    if (leaveArmed > 0) leaveArmed -= step;
+    if (state === 'pub') music.update(1, true);
+    else if (state === 'playing') music.update(earshot(alien.group.position.x, alien.group.position.z), false);
+    else music.update(0, false);
     updatePanels(false, step);
     const position = alien.group.position;
     locals.update(step, position.x, position.z,
@@ -324,8 +451,13 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
     focus,
     player,
     cameras,
+    pub,
+    music,
     get state() {
       return state;
+    },
+    get indoors() {
+      return state === 'pub';
     }
   };
 }
