@@ -134,7 +134,7 @@ export function createPlayer(options) {
     }
 
     const targetGround = groundHeight(nextX, nextZ, player.position.y);
-    player.position.y = approach(player.position.y, targetGround, 12, step);
+    player.position.y = approach(player.position.y, targetGround, 30, step);
   }
 
   function teleport(x, z, yaw) {

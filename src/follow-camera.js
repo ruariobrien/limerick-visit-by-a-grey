@@ -11,6 +11,8 @@ const FIRST_PERSON_FORWARD = 0.12;
 const FIRST_PERSON_NEAR = 0.08;
 const THIRD_PERSON_NEAR = 0.25;
 const GROUND_CLEARANCE = 0.25;
+const GROUND_STEP = 0.1;
+const GROUND_LOOK_AHEAD = 0.3;
 const MAX_HEIGHT_ABOVE_GROUND = 16;
 const HEAD_HIDE_DISTANCE = 0.8;
 const COLLISION_STEP = 0.15;
@@ -54,47 +56,31 @@ export function createFollowCamera(options = {}) {
     return finiteOr(groundAt(x, z), safeFallback);
   }
 
-  // Shorten along the existing back ray until its endpoint is above the ground.
-  // The direct vertical limit handles the usual flat-ground case in one step;
-  // the other steps also cope with ground rising along a sloping ray.
-  function groundLimited(distance, shoulderX, shoulderY, shoulderZ,
-                         backX, backY, backZ, fallbackGround) {
-    let limit = finiteOr(distance, 0);
-    if (limit <= 0) return 0;
-    limit = Math.min(limit, wantedDistance);
-
-    for (let i = 0; i < 12; i++) {
-      const fraction = limit / wantedDistance;
-      const x = shoulderX + backX * fraction;
-      const y = shoulderY + backY * fraction;
-      const z = shoulderZ + backZ * fraction;
-      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return 0;
-
-      const ground = groundHeight(x, z, fallbackGround);
-      const minimumY = ground + GROUND_CLEARANCE;
-      if (y >= minimumY) return limit;
-      if (limit === 0) break;
-
-      let next = limit * 0.5;
-      if (backY < 0) {
-        const verticalRate = -backY / wantedDistance;
-        const available = shoulderY - minimumY;
-        if (verticalRate > 0 && Number.isFinite(available)) {
-          const candidate = available / verticalRate;
-          if (Number.isFinite(candidate) && candidate >= 0 && candidate < limit) {
-            next = candidate;
-          } else if (Number.isFinite(candidate) && candidate === limit) {
-            return limit;
-          }
-        }
+  // Follow the ray outwards and stop at the first place where the ground is in
+  // the way. The ground is read a little further on, to keep off steep edges.
+  function groundLimited(distance, startX, startY, startZ,
+                         rayX, rayY, rayZ, length, fallbackGround) {
+    const limit = Math.max(0, finiteOr(distance, 0));
+    if (!(length > 0)) return 0;
+    const clearAt = (along) => {
+      const ahead = (along + GROUND_LOOK_AHEAD) / length;
+      const ground = groundHeight(startX + rayX * ahead, startZ + rayZ * ahead, fallbackGround);
+      const here = groundHeight(startX + rayX * along / length, startZ + rayZ * along / length, fallbackGround);
+      return startY + rayY * along / length >= Math.max(ground, here) + GROUND_CLEARANCE;
+    };
+    const steps = Math.ceil(limit / GROUND_STEP);
+    let clear = 0;
+    for (let i = 0; i <= steps; i++) {
+      const along = Math.min(limit, i * GROUND_STEP);
+      if (clearAt(along)) { clear = along; continue; }
+      let blocked = along;
+      for (let k = 0; k < 12; k++) {
+        const middle = (clear + blocked) / 2;
+        if (clearAt(middle)) clear = middle; else blocked = middle;
       }
-      if (!Number.isFinite(next) || next >= limit) next = limit * 0.5;
-      // Avoid repeatedly taking the same floating-point limit.
-      if (limit - next <= 1e-12) return limit;
-      limit = Math.max(0, Math.min(limit, next));
-      if (limit === 0) break;
+      return clear;
     }
-    return finiteOr(limit, 0);
+    return limit;
   }
 
   function toggle() {
@@ -169,8 +155,9 @@ export function createFollowCamera(options = {}) {
       inSolid, px, pz, shoulderTargetX, shoulderTargetZ,
       COLLISION_STEP, COLLISION_MARGIN
     );
-    const shoulderDistance = clamp(
-      finiteOr(shoulderClearance, 0), 0, SHOULDER_DISTANCE
+    const shoulderDistance = groundLimited(
+      clamp(finiteOr(shoulderClearance, 0), 0, SHOULDER_DISTANCE),
+      px, pivotY, pz, rightX, 0, rightZ, 1, py
     );
     const shoulderX = px + rightX * shoulderDistance;
     const shoulderZ = pz + rightZ * shoulderDistance;
@@ -203,14 +190,14 @@ export function createFollowCamera(options = {}) {
     }
 
     targetDistance = groundLimited(
-      targetDistance, shoulderX, pivotY, shoulderZ, backX, backY, backZ, py
+      targetDistance, shoulderX, pivotY, shoulderZ, backX, backY, backZ, wantedDistance, py
     );
     targetDistance = clamp(finiteOr(targetDistance, 0), 0, wantedDistance);
 
     if (targetDistance < usedDistance) usedDistance = targetDistance;
     else usedDistance = approach(usedDistance, targetDistance, 4, step);
     usedDistance = groundLimited(
-      usedDistance, shoulderX, pivotY, shoulderZ, backX, backY, backZ, py
+      usedDistance, shoulderX, pivotY, shoulderZ, backX, backY, backZ, wantedDistance, py
     );
     usedDistance = clamp(finiteOr(usedDistance, 0), 0, wantedDistance);
 

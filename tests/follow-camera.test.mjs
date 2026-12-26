@@ -15,6 +15,25 @@ function openCamera(input = { takeWheel: () => 0 }) {
   });
 }
 
+const cliffGround = x => (x < 0 ? 0 : -2.72);
+
+function settledCliffCamera(x, y, yaw, pitch) {
+  const camera = createFollowCamera({
+    world: { inSolid: () => false },
+    input: { takeWheel: () => 0 },
+    groundAt: cliffGround
+  });
+  const player = makePlayer(x, y, 0, yaw, -1);
+  for (let frame = 0; frame < 40; frame++) {
+    camera.update(1 / 60, player, 1.22);
+  }
+  player.pitch = pitch;
+  for (let frame = 0; frame < 150; frame++) {
+    camera.update(1 / 60, player, 1.22);
+  }
+  return { camera, player };
+}
+
 test('third person starts four metres behind and to the right', () => {
   const camera = openCamera();
   const pose = camera.pose;
@@ -138,6 +157,77 @@ test('missing and non-finite input never produces a NaN pose', () => {
   camera.update(Infinity, null, Infinity);
   for (const key of ['x', 'y', 'z', 'yaw', 'pitch']) {
     ok(Number.isFinite(camera.pose[key]), `${key} should remain finite`);
+  }
+});
+
+test('the camera is still beside the river steps', () => {
+  for (const x of [0.4, 1.1, 2]) {
+    for (let direction = 0; direction < 16; direction++) {
+      const yaw = direction * Math.PI * 2 / 16;
+      for (const pitch of [-50, -30, -15, 0, 20, 45]) {
+        const { camera, player } = settledCliffCamera(x, -2.72, yaw, deg(pitch));
+        for (let frame = 0; frame < 20; frame++) {
+          const before = { ...camera.pose };
+          camera.update(1 / 60, player, 1.22);
+          const moved = Math.hypot(
+            camera.pose.x - before.x,
+            camera.pose.y - before.y,
+            camera.pose.z - before.z
+          );
+          ok(moved < 0.005, `camera moved ${moved} m at x=${x}, direction=${direction}, pitch=${pitch}`);
+        }
+      }
+    }
+  }
+});
+
+test('the camera never enters the ground beside the river steps', () => {
+  for (const x of [0.4, 1.1, 2]) {
+    for (let direction = 0; direction < 16; direction++) {
+      const yaw = direction * Math.PI * 2 / 16;
+      for (const pitch of [-50, -30, -15, 0, 20, 45]) {
+        const { camera } = settledCliffCamera(x, -2.72, yaw, deg(pitch));
+        ok(
+          camera.pose.y >= cliffGround(camera.pose.x) + 0.24,
+          `camera is in the ground at x=${x}, direction=${direction}, pitch=${pitch}`
+        );
+      }
+    }
+  }
+});
+
+test('the street hides nothing beside the river steps', () => {
+  for (const x of [1.1, 2]) {
+    for (let direction = 0; direction < 16; direction++) {
+      const yaw = direction * Math.PI * 2 / 16;
+      for (const pitch of [-50, -30, -15, 0, 20, 45]) {
+        const { camera, player } = settledCliffCamera(x, -2.72, yaw, deg(pitch));
+        const headY = player.position.y + 1.22;
+        for (let sample = 0; sample <= 100; sample++) {
+          const t = sample / 100;
+          const atX = camera.pose.x + (player.position.x - camera.pose.x) * t;
+          const atY = camera.pose.y + (headY - camera.pose.y) * t;
+          const atZ = camera.pose.z + (player.position.z - camera.pose.z) * t;
+          ok(
+            atY >= cliffGround(atX) - 0.01,
+            `street hides the player at x=${x}, direction=${direction}, pitch=${pitch}`
+          );
+        }
+      }
+    }
+  }
+});
+
+test('the camera stays above the cliff when viewed from the street', () => {
+  const camera = createFollowCamera({
+    world: { inSolid: () => false },
+    input: { takeWheel: () => 0 },
+    groundAt: cliffGround
+  });
+  const player = makePlayer(-2, 0, 0, Math.PI / 2, deg(45));
+  for (let frame = 0; frame < 200; frame++) {
+    camera.update(1 / 60, player, 1.22);
+    ok(camera.pose.y >= 0.2, `camera fell to ${camera.pose.y}`);
   }
 });
 
