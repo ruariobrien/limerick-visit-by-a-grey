@@ -167,6 +167,46 @@ class ElementOutputTests(unittest.TestCase):
         )
         self.assertNotEqual(roads[0]["p"][0], roads[0]["p"][-1])
 
+    def test_tunnel_and_covered_lanes_are_marked(self):
+        cases = [
+            ({"highway": "path", "tunnel": "building_passage"}, 1),
+            ({"highway": "path", "tunnel": "yes"}, 1),
+            ({"highway": "path", "tunnel": "no"}, None),
+            ({"highway": "path", "covered": "yes"}, 1),
+            ({"highway": "path"}, None),
+        ]
+        elements = [
+            {
+                "type": "way",
+                "id": index,
+                "tags": tags,
+                "geometry": _geometry([(0.0, 0.0), (0.0, 0.001)]),
+            }
+            for index, (tags, _) in enumerate(cases)
+        ]
+
+        roads = build_city._roads(elements)
+
+        self.assertEqual(len(roads), len(cases))
+        for road, (tags, expected) in zip(roads, cases):
+            with self.subTest(tags=tags):
+                self.assertEqual(road.get("t"), expected)
+
+    def test_area_and_indoor_roads_remain_excluded(self):
+        for key in ("area", "indoor"):
+            with self.subTest(key=key):
+                roads = build_city._roads(
+                    [
+                        {
+                            "type": "way",
+                            "id": 1,
+                            "tags": {"highway": "path", key: "yes", "tunnel": "yes"},
+                            "geometry": _geometry([(0.0, 0.0), (0.0, 0.001)]),
+                        }
+                    ]
+                )
+                self.assertEqual(roads, [])
+
     def test_building_height_is_rounded(self):
         buildings = build_city._buildings(
             [

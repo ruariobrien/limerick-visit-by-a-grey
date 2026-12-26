@@ -509,7 +509,7 @@ def _roads(elements):
         highway = tags.get("highway")
         if highway is None or highway in ("corridor", "proposed", "construction"):
             continue
-        if any(tags.get(key) == "yes" for key in ("area", "indoor", "tunnel")):
+        if any(tags.get(key) == "yes" for key in ("area", "indoor")):
             continue
         element_id = element.get("id")
         if element_id in seen:
@@ -529,6 +529,10 @@ def _roads(elements):
             item["n"] = tags["name"]
         if "bridge" in tags and tags.get("bridge") != "no":
             item["b"] = 1
+        if ("tunnel" in tags and tags.get("tunnel") != "no") or tags.get(
+            "covered"
+        ) == "yes":
+            item["t"] = 1
         result.append(item)
     return result
 
