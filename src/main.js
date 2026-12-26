@@ -229,11 +229,11 @@ async function main() {
   if (view === null) {
     let storage = null;
     try { storage = window.localStorage; } catch {}
-    sound = createSoundPlayer({ water: cityData.water, storage });
     const soundState = document.getElementById('sound-state');
     function showSoundState() {
-      if (soundState) soundState.textContent = sound.on ? 'on' : 'off';
+      if (soundState && sound) soundState.textContent = sound.on ? 'on' : 'off';
     }
+    sound = createSoundPlayer({ water: cityData.water, storage, onChange: showSoundState });
     game = createGame({
       camera,
       scene,
@@ -249,9 +249,9 @@ async function main() {
       roads: cityData.roads,
       pubData,
       roomData,
+      soundOn: () => sound.on,
       onSoundKey() {
         sound.toggle();
-        showSoundState();
       }
     });
     Object.assign(window.__game, {

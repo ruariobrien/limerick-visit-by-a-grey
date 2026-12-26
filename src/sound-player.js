@@ -1,7 +1,7 @@
 import { createSoundscape } from './soundscape.js';
 import { createWaterDistance, createBells } from './sound-logic.js';
 
-export function createSoundPlayer({ water, storage } = {}) {
+export function createSoundPlayer({ water, storage, onChange } = {}) {
   let context = null, soundscape = null, failed = false;
   let enabled = true, waterDistance = Infinity, waterTimer = 0;
   let distance = null, bells = null;
@@ -35,6 +35,9 @@ export function createSoundPlayer({ water, storage } = {}) {
   function handlePromise(result) {
     try { Promise.resolve(result).catch(() => {}); } catch {}
   }
+  function changed() {
+    if (typeof onChange === 'function') onChange();
+  }
   function resume() {
     if (!context) return;
     try { handlePromise(context.resume()); } catch { stop(); }
@@ -51,6 +54,7 @@ export function createSoundPlayer({ water, storage } = {}) {
       try { soundscape.setVolume(0); } catch {}
     }
     suspend();
+    changed();
   }
   function start() {
     if (failed) return;
@@ -73,6 +77,7 @@ export function createSoundPlayer({ water, storage } = {}) {
     if (soundscape) {
       try { soundscape.setVolume(enabled ? 1 : 0); } catch { stop(); }
     }
+    if (!failed) changed();
     return enabled;
   }
   function onVisibility() {
@@ -80,7 +85,7 @@ export function createSoundPlayer({ water, storage } = {}) {
     if (visible()) resume(); else suspend();
   }
   function update(dt, sound, rain) {
-    if (!soundscape || failed) return;
+    if (!soundscape || failed || !context || context.state !== 'running') return;
     try {
       const step = Number.isFinite(dt) ? Math.max(0, dt) : 0;
       waterTimer += step;

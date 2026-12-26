@@ -48,7 +48,7 @@ function readStart(exit) {
   };
 }
 
-export function createGame({ camera, scene, element, world, castle, saucer, alien, sites, bounds, groundAt, lines, roads, pubData, roomData, onSoundKey }) {
+export function createGame({ camera, scene, element, world, castle, saucer, alien, sites, bounds, groundAt, lines, roads, pubData, roomData, onSoundKey, soundOn }) {
   const titlePanel = document.getElementById('title');
   const helpPanel = document.getElementById('help');
   const heightPanel = document.getElementById('height');
@@ -497,8 +497,10 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
     }
 
     if (leaveArmed > 0) leaveArmed -= step;
-    if (state === 'pub') music.update(1, true);
-    else if (state === 'playing') music.update(earshot(alien.group.position.x, alien.group.position.z), false);
+    // N turns the pub's music off along with every other sound.
+    const loud = typeof soundOn === 'function' && !soundOn() ? 0 : 1;
+    if (state === 'pub') music.update(loud, true);
+    else if (state === 'playing') music.update(loud * earshot(alien.group.position.x, alien.group.position.z), false);
     else music.update(0, false);
     updatePanels(false, step);
     const position = alien.group.position;
@@ -514,7 +516,8 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
     sound.run = Math.max(0, Math.min(1, (player.speed - 1.8) / 3.2));
     sound.hum = state === 'landing' || state === 'leaving' ? 1 : 0;
     sound.height = state === 'landing' || state === 'leaving' ? saucerPosition.y : 0;
-    sound.voice = cameras.mode === 'world' ? null : locals.speaking;
+    sound.voice = locals.speaking;
+    if (sound.voice && cameras.mode === 'world') sound.voice.distance = Infinity;
     sound.found = discoveries.count;
   }
 

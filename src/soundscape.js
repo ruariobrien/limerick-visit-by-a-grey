@@ -20,7 +20,7 @@ function envelope(param, start, attack, length, peak) {
 
 export function createSoundscape(context, random = Math.random) {
   const master = context.createGain();
-  master.gain.value = 0.8;
+  master.gain.value = 0;
   const compressor = context.createDynamicsCompressor();
   compressor.threshold.value = -14;
   compressor.ratio.value = 6;
@@ -91,7 +91,7 @@ export function createSoundscape(context, random = Math.random) {
   chain(tremoloLfo, tremoloDepth); tremoloDepth.connect(tremolo.gain); tremoloLfo.start(0);
 
   let lastRain = 0, lastRiver = 0, lastHum = 0, lastPitchScale = 1;
-  let lastVoiceId, lastVoiceText, hasVoice = false, lastFound = 0, hasFound = false;
+  let currentVoice = null, lastFound = 0, hasFound = false;
 
   function finish(nodes, sources, ends) {
     let longest = 0;
@@ -148,10 +148,11 @@ export function createSoundscape(context, random = Math.random) {
     if (sources.length) finish(nodes, sources, ends);
   }
   function voiceSound(voice, now) {
-    const peak = 1.5 * fade(finite(voice.distance), 2, 16);
-    if (peak === 0) return;
+    const distance = Number.isFinite(voice.distance) ? voice.distance : Infinity;
+    const volume = fade(distance, 2, 16);
+    const out = gain(volume);
     const list = syllables(voice.text, random), base = voiceOf(voice.id);
-    const nodes = [], sources = [], ends = [];
+    const nodes = [out], sources = [], ends = [];
     for (let i = 0; i < list.length; i++) {
       const syllable = list[i], start = now + syllable.at, length = syllable.length;
       const end = start + length, frequency = base * syllable.pitch;
@@ -164,10 +165,12 @@ export function createSoundscape(context, random = Math.random) {
       source.frequency.exponentialRampToValueAtTime(frequency * 0.93, end);
       first.Q.value = 5; second.Q.value = 7;
       chain(source, first, g); chain(source, second, secondGain, g);
-      chain(g, master); envelope(g.gain, start, 0.02, length, peak); source.start(start);
+      chain(g, out); envelope(g.gain, start, 0.02, length, 1.5); source.start(start);
       nodes.push(source, first, second, secondGain, g); sources.push(source); ends.push(end);
     }
+    out.connect(master);
     if (sources.length) finish(nodes, sources, ends);
+    return { id: voice.id, text: voice.text, out, volume };
   }
   function smooth(param, wanted, previous, now) {
     if ((wanted === 0 && previous !== 0) || Math.abs(wanted - previous) > 0.002) {
@@ -197,10 +200,23 @@ export function createSoundscape(context, random = Math.random) {
     if (foot !== 0) footSound(foot, run, rain, now);
     if (bell) bellSound(bell, now);
     if (voice) {
-      if (!hasVoice || voice.id !== lastVoiceId || voice.text !== lastVoiceText) {
-        voiceSound(voice, now); lastVoiceId = voice.id; lastVoiceText = voice.text; hasVoice = true;
+      const distance = Number.isFinite(voice.distance) ? voice.distance : Infinity;
+      const wanted = fade(distance, 2, 16);
+      if (!currentVoice || voice.id !== currentVoice.id || voice.text !== currentVoice.text) {
+        if (currentVoice) {
+          currentVoice.out.gain.setTargetAtTime(0, now, 0.03);
+          currentVoice = null;
+        }
+        currentVoice = voiceSound(voice, now);
+      } else if ((wanted === 0 && currentVoice.volume !== 0) ||
+          Math.abs(wanted - currentVoice.volume) > 0.01) {
+        currentVoice.out.gain.setTargetAtTime(wanted, now, 0.05);
+        currentVoice.volume = wanted;
       }
-    } else hasVoice = false;
+    } else if (currentVoice) {
+      currentVoice.out.gain.setTargetAtTime(0, now, 0.03);
+      currentVoice = null;
+    }
     if (hasFound && found > lastFound) foundSound(now);
     lastFound = found; hasFound = true;
   }
