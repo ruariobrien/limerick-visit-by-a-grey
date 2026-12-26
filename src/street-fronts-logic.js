@@ -318,7 +318,8 @@ function makeRecord(building, edge, kind) {
     height: raw.h / storeys, seed };
 }
 
-export function chooseFronts(city, skip = new Set()) {
+// `named` holds the ids of buildings known to house a shop, pub or café.
+export function chooseFronts(city, skip = new Set(), named = new Set()) {
   if (!city || !Array.isArray(city.buildings)) return [];
   const skipped = skip instanceof Set ? skip : new Set(skip || []);
   const all = [];
@@ -360,10 +361,10 @@ export function chooseFronts(city, skip = new Set()) {
       const nearest = Math.min(...directed.map(candidate => candidate.distance));
       const tied = directed.filter(candidate => candidate.distance <= nearest + 2 + EPS);
       result.push(makeRecord(building, longest(tied.map(candidate => candidate.edge)),
-        SHOP_KINDS.has(building.raw.k) ? 'shop' : 'door'));
+        SHOP_KINDS.has(building.raw.k) || named.has(building.raw.id) ? 'shop' : 'door'));
     } else if (!roadNearby) {
       result.push(makeRecord(building, longest(edges),
-        SHOP_KINDS.has(building.raw.k) ? 'shop' : 'door'));
+        SHOP_KINDS.has(building.raw.k) || named.has(building.raw.id) ? 'shop' : 'door'));
     }
   }
   return result;

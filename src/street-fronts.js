@@ -248,12 +248,78 @@ function rawFor(front, buildings) {
   return candidates.find(raw => hasEdge(raw, front)) || candidates[0];
 }
 
-export function buildStreetFronts(city, skip = new Set()) {
+// Real names from OpenStreetMap, lettered on the fascia of the shop they belong to.
+const SIGN_COLUMNS = 4, SIGN_ROWS = 32, SIGN_CELL_W = 512, SIGN_CELL_H = 64;
+
+function buildShopSigns(named) {
+  const group = new THREE.Group();
+  group.name = 'shop-signs';
+  const perSheet = SIGN_COLUMNS * SIGN_ROWS;
+  for (let start = 0; start < named.length; start += perSheet) {
+    const canvas = document.createElement('canvas');
+    canvas.width = SIGN_COLUMNS * SIGN_CELL_W;
+    canvas.height = SIGN_ROWS * SIGN_CELL_H;
+    const context = canvas.getContext('2d');
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillStyle = '#f3e2b3';
+    const positions = [], uvs = [], normals = [];
+    named.slice(start, start + perSheet).forEach(({ front, name }, index) => {
+      const column = index % SIGN_COLUMNS, row = Math.floor(index / SIGN_COLUMNS);
+      let size = 44;
+      context.font = `600 ${size}px Georgia, "Times New Roman", serif`;
+      const wide = context.measureText(name).width;
+      if (wide > SIGN_CELL_W - 24) size = Math.floor(size * (SIGN_CELL_W - 24) / wide);
+      context.font = `600 ${size}px Georgia, "Times New Roman", serif`;
+      context.fillText(name, (column + 0.5) * SIGN_CELL_W, (row + 0.5) * SIGN_CELL_H + 2);
+
+      const face = faceFor(front), length = frontLength(front);
+      const bayWidth = length / front.bays;
+      const u = -length / 2 + (front.first + front.count / 2) * bayWidth;
+      const totalWidth = Math.max(0, front.count * bayWidth - 0.3);
+      const H = Math.max(0, Math.min(3.3, front.height));
+      const width = Math.min(totalWidth - 0.3, 3.4), height = width / 8;
+      if (width < 1 || H < 1.5) return;
+      const y = H - 0.275;
+      const corners = [[u - width / 2, y - height / 2], [u + width / 2, y - height / 2],
+        [u + width / 2, y + height / 2], [u - width / 2, y + height / 2]]
+        .map(([pu, pv]) => panelPoint(face, pu, pv, 0.23));
+      const u0 = column / SIGN_COLUMNS, u1 = (column + 1) / SIGN_COLUMNS;
+      const v1 = 1 - row / SIGN_ROWS, v0 = 1 - (row + 1) / SIGN_ROWS;
+      // Seen from the street, the wall runs from right to left.
+      const corner = [[u1, v0], [u0, v0], [u0, v1], [u1, v1]];
+      for (const i of [0, 1, 2, 0, 2, 3]) {
+        positions.push(...corners[i]);
+        uvs.push(...corner[i]);
+        normals.push(face.normal[0], face.normal[1], face.normal[2]);
+      }
+    });
+    if (positions.length === 0) continue;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+      map: texture, transparent: true, alphaTest: 0.35, roughness: 0.6, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+    }));
+    mesh.name = `shop-signs ${start / perSheet}`;
+    group.add(mesh);
+  }
+  return group;
+}
+
+export function buildStreetFronts(city, skip = new Set(), shops = {}) {
   const group = new THREE.Group();
   group.name = 'street-fronts';
   if (!city || !Array.isArray(city.buildings)) return group;
   const buildings = indexBuildings(city), tiles = new Map();
-  for (const front of chooseFronts(city, skip)) {
+  const ids = new Set(Object.keys(shops).map(Number)), named = [];
+  for (const front of chooseFronts(city, skip, ids)) {
+    if (front.kind === 'shop' && shops[front.id]) named.push({ front, name: shops[front.id] });
     const raw = rawFor(front, buildings);
     const ring = raw ? raw.p : [[front.ax, front.az], [front.bx, front.bz]];
     const tile = tileForRing(ring);
@@ -279,5 +345,6 @@ export function buildStreetFronts(city, skip = new Set()) {
     });
     group.add(tileGroup);
   }
+  if (named.length > 0 && typeof document !== 'undefined') group.add(buildShopSigns(named));
   return group;
 }

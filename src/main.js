@@ -161,6 +161,14 @@ async function main() {
     throw new Error('Pub data is not a valid pub object.');
   }
 
+  setLoading('Loading shop and street names…');
+  const shopsResponse = await fetch('./data/shops.json');
+  if (!shopsResponse.ok) throw new Error(`Shop names could not be loaded (HTTP ${shopsResponse.status}).`);
+  const shops = await shopsResponse.json();
+  const namesResponse = await fetch('./data/street-names.json');
+  if (!namesResponse.ok) throw new Error(`Street names could not be loaded (HTTP ${namesResponse.status}).`);
+  const streetNames = await namesResponse.json();
+
   setLoading('Loading the hills…');
   const terrainResponse = await fetch('./data/terrain.json');
   if (!terrainResponse.ok) throw new Error(`Terrain data could not be loaded (HTTP ${terrainResponse.status}).`);
@@ -172,7 +180,7 @@ async function main() {
 
   setLoading('Building the city…');
   await waitForTwoFrames();
-  const city = buildCity(cityData);
+  const city = buildCity(cityData, shops);
   scene.add(city);
   makeGroundWet(city);
   window.__game.drape = drape(city, terrain);

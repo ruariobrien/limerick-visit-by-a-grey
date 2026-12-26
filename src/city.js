@@ -21,7 +21,7 @@ import { PUB_SKIP } from './pub-logic.js';
 // The last two are the houses that became the Curragower.
 const HERITAGE = new Set([87651393, 7374756, -7382063, 87651394, -1612941, ...CHURCH_IDS, ...PUB_SKIP]);
 
-export function buildCity(city) {
+export function buildCity(city, shops = {}) {
   const group = new THREE.Group();
   group.name = 'city';
   group.add(buildGround(city));
@@ -39,7 +39,7 @@ export function buildCity(city) {
   group.add(buildBridgeArches());
   orderGroundLayers(group);
   // Wall details must not be treated as ground layers by the ordering pass.
-  group.add(buildStreetFronts(city, HERITAGE));
+  group.add(buildStreetFronts(city, HERITAGE, shops));
   group.add(buildRiverSteps());
   return group;
 }
