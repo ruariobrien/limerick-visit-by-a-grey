@@ -1,5 +1,5 @@
 import { test, eq, ok, near, done } from './harness.mjs';
-import { createStreets, placeOn, stepAside, createTalk } from '../src/npc-logic.js';
+import { createStreets, placeOn, sideOffset, createTalk } from '../src/npc-logic.js';
 
 const PI = Math.PI;
 
@@ -449,85 +449,130 @@ test('people without a seen field count as seen', () => {
   eq(asked.speaker, 'unmarked');
 });
 
-test('stepAside ignores people who are not in the way', () => {
-  const me = person('me');
-  const out = {};
-  const scenarios = [
-    [person('far', 3)],
-    [person('behind', -1)],
-    [person('side', 0, 0.9)],
-    [{ ...person('hidden', 1), placed: false }],
-    []
-  ];
-  for (const others of scenarios) {
-    const result = stepAside(me, 1, 0, [me, ...others], out);
-    ok(result === out);
-    eq(out, { x: 1, z: 0 });
-  }
-});
-
-test('stepAside turns to the correct side, including on a slanted path', () => {
-  const me = person('me');
-  const out = {};
-  stepAside(me, 1, 0, [me, person('other', 1)], out);
-  ok(out.z > 0, 'a head-on person should be passed on the right');
-
-  stepAside(me, 1, 0, [me, person('other', 1, 0.3)], out);
-  ok(out.z < 0, 'a person on the right should be passed on the left');
-
-  stepAside(me, 1, 0, [me, person('other', 1, -0.3)], out);
-  ok(out.z > 0, 'a person on the left should be passed on the right');
-
-  const slanted = person('slanted');
-  stepAside(slanted, 0.6, 0.8, [slanted, person('other', 0.6, 0.8)], out);
-  ok(out.z * 0.6 - out.x * 0.8 > 0, 'the slanted path should turn right');
-  near(Math.hypot(out.x, out.z), 1);
-});
-
-test('stepAside lets only the nearest person in the way decide', () => {
-  const me = person('me');
-  const out = {};
-  const nearOnRight = person('near', 1, 0.3);
-  const farOnLine = person('far', 2);
-  stepAside(me, 1, 0, [me, farOnLine, nearOnRight], out);
-  ok(out.z < 0, 'the nearer person on the right should turn the walker left');
-});
-
-test('stepAside stays finite and normalized for people at the same place', () => {
-  const me = person('me');
-  const other = person('other');
-  const out = {};
-  stepAside(me, 0.6, 0.8, [me, other], out);
-  ok(Number.isFinite(out.x) && Number.isFinite(out.z));
-  near(Math.hypot(out.x, out.z), 1);
-});
+function walker(id, x = 0, z = 0, speed = 1, aside = 0) {
+  return {
+    id, x, z, speed, aside, vx: 0, vz: 0, placed: true,
+    target: { x, z, yaw: 0 }
+  };
+}
 
 function walkingPerson(id, x, z, speed, vx, vz) {
-  const result = person(id, x, z);
-  const velocity = Math.hypot(vx, vz);
-  const lead = velocity === 0 ? 0 : 8 / velocity;
-  result.speed = speed;
-  result.target = { x: x + vx * lead, z: z + vz * lead, vx, vz };
+  const result = walker(id, x, z, speed);
+  result.vx = vx;
+  result.vz = vz;
+  if (vx !== 0 || vz !== 0) result.target.yaw = Math.atan2(-vx, -vz);
+  result.target.vx = vx;
+  result.target.vz = vz;
   return result;
 }
 
+const freeEverywhere = () => true;
+
+test('sideOffset ignores people who are not in the way', () => {
+  const me = walker('me');
+  const scenarios = [
+    [me],
+    [me, walker('behind', 0, 1)],
+    [me, walker('far', 0, -5)],
+    [me, { ...walker('hidden', 0, -2), placed: false }]
+  ];
+  for (const people of scenarios) eq(sideOffset(me, people, 10, freeEverywhere), 0);
+  me.aside = 0.6;
+  eq(sideOffset(me, [me], 10, freeEverywhere), 0);
+});
+
+test('sideOffset chooses the clear side around someone standing ahead', () => {
+  const me = walker('me');
+  const other = walker('other', 0, -2);
+  eq(sideOffset(me, [me, other], 10, freeEverywhere), 0.75);
+  other.x = 0.3;
+  eq(sideOffset(me, [me, other], 10, freeEverywhere), -0.45);
+  other.x = -0.3;
+  eq(sideOffset(me, [me, other], 10, freeEverywhere), 0.45);
+});
+
+test('sideOffset respects blocked sides and stays centred when none is free', () => {
+  const me = walker('me');
+  const other = walker('other', 0, -2);
+  eq(sideOffset(me, [me, other], 10, x => x <= 0.5), -0.75);
+  eq(sideOffset(me, [me, other], 10, () => false), 0);
+});
+
+test('sideOffset keeps clear of two people standing side by side', () => {
+  const me = walker('me');
+  const first = walker('first', 0, -2);
+  const second = walker('second', 0.9, -2);
+  eq(sideOffset(me, [me, first, second], 10, freeEverywhere), -0.75);
+});
+
+test('sideOffset considers closing speed when someone walks away', () => {
+  const me = walker('me', 0, 0, 1.2);
+  const other = walker('other', 0, -2, 1.2);
+  other.vz = -1.2;
+  eq(sideOffset(me, [me, other], 10, freeEverywhere), 0);
+  other.vz = -0.8;
+  eq(sideOffset(me, [me, other], 10, freeEverywhere), 0.75);
+});
+
+test('sideOffset limits each change and does nothing with dt zero', () => {
+  const other = walker('other', 0, -2);
+  for (const initial of [0, 1.2]) {
+    const me = walker('me', 0, 0, 1, initial);
+    const people = [me, other];
+    for (const dt of [0, 0.001, 0.1, 1, 10]) {
+      const before = me.aside;
+      const result = sideOffset(me, people, dt, freeEverywhere);
+      ok(Math.abs(result - before) <= 0.9 * dt + 1e-12,
+        `aside changed by ${Math.abs(result - before)} with dt ${dt}`);
+      if (dt === 0) eq(result, before);
+      me.aside = result;
+    }
+  }
+});
+
+test('sideOffset stays finite with more than eight people in the way', () => {
+  const me = walker('me');
+  const people = [me];
+  for (let i = 0; i < 12; i++) {
+    people.push(walker(`other-${i}`, (i % 3 - 1) * 0.4, -1 - i * 0.1));
+  }
+  ok(Number.isFinite(sideOffset(me, people, 10, freeEverywhere)));
+});
+
 function simulateWalk(people, minimum) {
-  const out = {};
+  const dt = 1 / 60;
   let closest = Infinity;
+  const previousAside = people.map(current => current.aside);
+  const lastSign = people.map(() => 0);
+  const turns = people.map(() => 0);
   for (let step = 0; step < 25 * 60; step++) {
     for (const current of people) {
-      current.target.x += current.target.vx / 60;
-      current.target.z += current.target.vz / 60;
+      current.target.x += current.target.vx * dt;
+      current.target.z += current.target.vz * dt;
     }
-    for (const current of people) {
-      const dx = current.target.x - current.x;
-      const dz = current.target.z - current.z;
+    for (let i = 0; i < people.length; i++) {
+      const current = people[i];
+      current.aside = sideOffset(current, people, dt, freeEverywhere);
+      const change = current.aside - previousAside[i];
+      if (Math.abs(change) >= 1e-6) {
+        const sign = Math.sign(change);
+        if (lastSign[i] !== 0 && sign !== lastSign[i]) turns[i]++;
+        lastSign[i] = sign;
+      }
+      previousAside[i] = current.aside;
+      const rightX = Math.cos(current.target.yaw), rightZ = -Math.sin(current.target.yaw);
+      const goalX = current.target.x + rightX * current.aside;
+      const goalZ = current.target.z + rightZ * current.aside;
+      const dx = goalX - current.x, dz = goalZ - current.z;
       const distance = Math.hypot(dx, dz);
-      if (distance === 0) continue;
-      stepAside(current, dx / distance, dz / distance, people, out);
-      const amount = Math.min(distance, current.speed * 1.6 / 60);
-      current.x += out.x * amount;
-      current.z += out.z * amount;
+      const oldX = current.x, oldZ = current.z;
+      if (distance > 0) {
+        const amount = Math.min(distance, current.speed * 1.6 * dt);
+        current.x += dx / distance * amount;
+        current.z += dz / distance * amount;
+      }
+      current.vx = (current.x - oldX) / dt;
+      current.vz = (current.z - oldZ) / dt;
     }
     for (let i = 0; i < people.length; i++) {
       for (let j = i + 1; j < people.length; j++) {
@@ -536,28 +581,31 @@ function simulateWalk(people, minimum) {
       }
     }
   }
-  ok(closest >= minimum, `smallest distance was ${closest}, expected at least ${minimum}`);
-  for (const current of people) {
+  ok(closest >= minimum - 1e-9,
+    `smallest distance was ${closest}, expected at least ${minimum}`);
+  for (let i = 0; i < people.length; i++) {
+    const current = people[i];
     const distance = Math.hypot(current.target.x - current.x, current.target.z - current.z);
     ok(distance < 0.05, `${current.id} finished ${distance} m from its target`);
+    ok(turns[i] <= 3, `${current.id} changed the direction of aside ${turns[i]} times`);
   }
 }
 
-test('walkers step around each other and still reach their targets', () => {
+test('walkers step around each other without shaking and still reach their targets', () => {
   simulateWalk([
     walkingPerson('a', 0, 0, 1.2, 1.2, 0),
     walkingPerson('b', 12, 0, 1.2, -1.2, 0)
-  ], 0.5);
+  ], 0.6);
 
   simulateWalk([
     walkingPerson('a', 0, 0, 1.4, 1.4, 0),
     walkingPerson('b', 3, 0, 1.0, 1.0, 0)
-  ], 0.5);
+  ], 0.6);
 
   simulateWalk([
     walkingPerson('a', 0, 0, 1.2, 1.2, 0),
     walkingPerson('b', 8, 0, 0, 0, 0)
-  ], 0.45);
+  ], 0.6);
 });
 
 done();

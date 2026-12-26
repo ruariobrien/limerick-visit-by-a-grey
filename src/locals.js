@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createStreets, placeOn, stepAside, createTalk } from './npc-logic.js';
+import { createStreets, placeOn, sideOffset, createTalk } from './npc-logic.js';
 import { randomLook, createPerson } from './person.js';
 import { wrapAngle } from './motion.js';
 import { createSpeechBubble } from './speech-bubble.js';
@@ -46,7 +46,7 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
       id: `local-${i}`, model, group: model.group, headHeight: model.headHeight,
       speed: 1 + random() * 0.4, x: 0, y: 0, z: 0, yaw: 0, placed: false,
       walk: null, target: { x: 0, z: 0, yaw: 0 }, gesture: null, gestureTime: 0,
-      waiting: false, stuckTime: 0, progress: 0, lastStuck: -1, shadowsOn: true, shadows: []
+      waiting: false, stuckTime: 0, stuckX: 0, stuckZ: 0, vx: 0, vz: 0, aside: 0, lastStuck: -1, shadowsOn: true, shadows: []
     };
     model.group.visible = false;
     model.group.traverse(object => { if (object.isMesh) person.shadows.push(object); });
@@ -55,7 +55,7 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
   }
   const talkPeople = people.slice(), emptyPeople = [];
   const candidate = { x: 0, z: 0, yaw: 0 };
-  const aside = { x: 0, z: 0 };
+  const isFree = (x, z) => world.canStand(x, z, RADIUS);
   const viewMatrix = new THREE.Matrix4(), viewFrustum = new THREE.Frustum();
   const viewSphere = new THREE.Sphere(), projection = new THREE.Vector3();
   let now = 0, initialized = false, placementCursor = 0;
@@ -70,7 +70,7 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
     person.group.visible = false;
     person.gesture = null;
     person.waiting = false;
-    person.stuckTime = person.progress = 0;
+    person.stuckTime = person.vx = person.vz = person.aside = 0;
   }
 
   function aimView() {
@@ -257,6 +257,7 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
       let alienDistance = Math.hypot(person.x - currentX, person.z - currentZ);
       const isSpeaker = person === speaker;
       let movedDistance = 0, wantsToWalk = false;
+      const startX = person.x, startZ = person.z;
       if (!isSpeaker && alienDistance >= 1.2 && person.walk !== null) {
         let dx = person.target.x - person.x, dz = person.target.z - person.z;
         let distance = Math.hypot(dx, dz);
@@ -272,12 +273,17 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
           behind = dx * -Math.sin(person.yaw) + dz * -Math.cos(person.yaw) < 0;
           if (distance > 3 && behind) person.waiting = true;
         }
+        if (dt > 0) {
+          person.aside = sideOffset(person, people, dt, isFree);
+          dx += Math.cos(person.target.yaw) * person.aside;
+          dz -= Math.sin(person.target.yaw) * person.aside;
+          distance = Math.hypot(dx, dz);
+        }
         if (distance > 0 && dt > 0) {
           wantsToWalk = true;
           const amount = Math.min(distance, person.speed * 1.6 * dt, MAX_STEP);
           const oldX = person.x, oldZ = person.z;
-          const direction = stepAside(person, dx / distance, dz / distance, people, aside);
-          const moved = world.move(oldX, oldZ, direction.x * amount, direction.z * amount, RADIUS);
+          const moved = world.move(oldX, oldZ, dx / distance * amount, dz / distance * amount, RADIUS);
           if (!alienBlocks(oldX, oldZ, moved.x, moved.z, currentX, currentZ)) {
             person.x = moved.x; person.z = moved.z;
             movedDistance = Math.hypot(person.x - oldX, person.z - oldZ);
@@ -294,10 +300,10 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
       }
 
       if (!isSpeaker && wantsToWalk && person.placed) {
+        if (person.stuckTime === 0) { person.stuckX = startX; person.stuckZ = startZ; }
         person.stuckTime += dt;
-        person.progress += movedDistance;
         if (person.stuckTime >= 2) {
-          if (person.progress < 0.3) {
+          if (Math.hypot(person.x - person.stuckX, person.z - person.stuckZ) < 0.3) {
             if (person.lastStuck >= 0 && now - person.lastStuck <= 10 &&
                 !canSee(person.x, person.y, person.z, person.headHeight)) {
               unplace(person);
@@ -310,9 +316,10 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
             placeOn(streets, person.walk, person.target);
             person.waiting = false;
           }
-          person.stuckTime = person.progress = 0;
+          person.stuckTime = 0;
         }
-      } else person.stuckTime = person.progress = 0;
+      } else person.stuckTime = 0;
+      if (dt > 0) { person.vx = (person.x - startX) / dt; person.vz = (person.z - startZ) / dt; }
 
       const groundY = groundAt(person.x, person.z);
       const maxHeight = Math.min(0.1, person.speed * 1.6 * dt);

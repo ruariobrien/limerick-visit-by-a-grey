@@ -316,35 +316,48 @@ export function placeOn(streets, walk, out) {
   return out;
 }
 
-export function stepAside(person, ux, uz, people, out) {
-  let nearestDistance = Infinity;
-  let nearestLat = 0;
+const LOOK_AHEAD = 3.5, GAP = 0.75, MAX_ASIDE = 1.5, ASIDE_SPEED = 0.9;
+const wayAhead = new Float64Array(8), wayLat = new Float64Array(8);
+
+function keepsClear(offset, count) {
+  for (let i = 0; i < count; i++) if (Math.abs(offset - wayLat[i]) < GAP - 0.03) return false;
+  return true;
+}
+
+// How far to the right of the path (metres, left is negative) this person should walk now.
+export function sideOffset(person, people, dt, isFree) {
+  const { x, z, yaw } = person.target;
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  let count = 0;
   for (let i = 0; i < people.length; i++) {
     const other = people[i];
     if (other === person || other.placed === false) continue;
-    const rx = other.x - person.x;
-    const rz = other.z - person.z;
-    const distance = Math.hypot(rx, rz);
-    const ahead = rx * ux + rz * uz;
-    const lat = rz * ux - rx * uz;
-    if (distance < 3 && ahead > -0.1 && Math.abs(lat) < 0.8 &&
-        distance < nearestDistance) {
-      nearestDistance = distance;
-      nearestLat = lat;
+    const dx = other.x - x, dz = other.z - z;
+    const ahead = dx * fx + dz * fz;
+    const lat = dz * fx - dx * fz;
+    if (ahead < -0.4 || ahead > LOOK_AHEAD || Math.abs(lat) > MAX_ASIDE + GAP) continue;
+    const closing = person.speed - (other.vx * fx + other.vz * fz);
+    if (closing < 0.2 && ahead > 0.5) continue;
+    if (count === wayLat.length) break;
+    wayAhead[count] = ahead;
+    wayLat[count++] = lat;
+  }
+  let wanted = 0;
+  if (!keepsClear(0, count)) {
+    let best = Infinity;
+    for (let i = 0; i < count; i++) for (let side = 1; side >= -1; side -= 2) {
+      const offset = wayLat[i] + side * GAP;
+      const cost = Math.abs(offset - person.aside) + 0.3 * Math.abs(offset) - 0.05 * side;
+      if (Math.abs(offset) > MAX_ASIDE || cost >= best || !keepsClear(offset, count)) continue;
+      const ahead = Math.max(0, wayAhead[i]);
+      if (!isFree(x - fz * offset, z + fx * offset) ||
+          !isFree(x + fx * ahead - fz * offset, z + fz * ahead + fx * offset)) continue;
+      best = cost;
+      wanted = offset;
     }
   }
-  if (nearestDistance === Infinity) {
-    out.x = ux;
-    out.z = uz;
-    return out;
-  }
-  const push = 4 * (1 - nearestDistance / 3) * (nearestLat > 0.02 ? -1 : 1);
-  const x = ux - uz * push;
-  const z = uz + ux * push;
-  const length = Math.hypot(x, z);
-  out.x = x / length;
-  out.z = z / length;
-  return out;
+  const step = ASIDE_SPEED * dt;
+  return person.aside + Math.max(-step, Math.min(step, wanted - person.aside));
 }
 
 function shuffled(list, random) {
