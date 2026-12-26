@@ -61,6 +61,7 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
   let now = 0, initialized = false, placementCursor = 0;
   let currentX = 0, currentZ = 0, currentSite = null, active = false, worldView = false;
   let lastX = 0, lastZ = 0, speaker = null;
+  const speaking = { id: null, text: null, distance: 0 };
   let hintWidth = 0, hintHeight = 0;
   window.addEventListener('resize', () => { hintWidth = hintHeight = 0; });
 
@@ -369,5 +370,21 @@ export function createLocals({ scene, camera, world, roads, lines, groundAt, ran
     return result;
   }
 
-  return { group, people, talk, bubble, hint, update, ask, keepApart };
+  return {
+    group,
+    people,
+    talk,
+    bubble,
+    hint,
+    update,
+    ask,
+    keepApart,
+    get speaking() {
+      if (!active || speaker === null) return null;
+      speaking.id = speaker.id;
+      speaking.text = talk.text;
+      speaking.distance = Math.hypot(speaker.x - currentX, speaker.z - currentZ);
+      return speaking;
+    }
+  };
 }

@@ -13,6 +13,7 @@ import { nearDoor, earshot, leavePoint, doorPoint } from './pub-logic.js';
 import { createFarewell } from './farewell.js';
 import { createTraffic } from './traffic.js';
 import { createInteriors } from './interiors.js';
+import { footfall } from './sound-logic.js';
 
 const MAX_DELTA = 0.1;
 const TITLE_RADIUS = 80;
@@ -47,7 +48,7 @@ function readStart(exit) {
   };
 }
 
-export function createGame({ camera, scene, element, world, castle, saucer, alien, sites, bounds, groundAt, lines, roads, pubData, roomData }) {
+export function createGame({ camera, scene, element, world, castle, saucer, alien, sites, bounds, groundAt, lines, roads, pubData, roomData, onSoundKey }) {
   const titlePanel = document.getElementById('title');
   const helpPanel = document.getElementById('help');
   const heightPanel = document.getElementById('height');
@@ -84,6 +85,7 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   let state = 'title';
   let helpVisible = true;
   let titleAngle = 0;
+  const sound = { playing: false, x: 0, z: 0, foot: 0, run: 0, hum: 0, height: 0, voice: null, found: 0 };
 
   const sitePanel = createSitePanel(document.getElementById('site-panel'));
   let storage = null;
@@ -414,6 +416,7 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
     else if (state === 'room') { if (!switching) interiors.ask(); }
     else if (state === 'playing' && cameras.mode !== 'world') locals.ask();
   });
+  if (typeof onSoundKey === 'function') input.onPress('KeyN', onSoundKey);
   input.onPress('KeyR', () => {
     if (state === 'playing') {
       player.teleport(castle.gate.x, castle.gate.z - 3, Math.PI);
@@ -452,6 +455,7 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
 
   function update(dt) {
     const step = Number.isFinite(dt) ? Math.min(Math.max(dt, 0), MAX_DELTA) : 0;
+    const phaseBefore = alien.phase;
 
     if (state === 'title') {
       titleAngle += step * TITLE_SPEED;
@@ -502,6 +506,16 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
     locals.update(step, position.x, position.z,
       visit.site === null ? null : visit.site.id,
       state === 'playing', state === 'playing' && cameras.mode === 'world');
+
+    sound.playing = state === 'playing';
+    sound.x = position.x;
+    sound.z = position.z;
+    sound.foot = state === 'playing' ? footfall(phaseBefore, alien.phase, player.speed) : 0;
+    sound.run = Math.max(0, Math.min(1, (player.speed - 1.8) / 3.2));
+    sound.hum = state === 'landing' || state === 'leaving' ? 1 : 0;
+    sound.height = state === 'landing' || state === 'leaving' ? saucerPosition.y : 0;
+    sound.voice = cameras.mode === 'world' ? null : locals.speaking;
+    sound.found = discoveries.count;
   }
 
   return {
@@ -512,6 +526,7 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
     pub,
     music,
     traffic,
+    sound,
     get state() {
       return state;
     },

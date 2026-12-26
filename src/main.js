@@ -8,6 +8,7 @@ import { createAlien } from './alien.js';
 import { createCollision } from './collision.js';
 import { cityWallPieces } from './city-walls.js';
 import { createGame } from './game.js';
+import { createSoundPlayer } from './sound-player.js';
 import { MONUMENT_SOLIDS } from './monuments.js';
 import { MARKET_SOLIDS } from './milk-market.js';
 import { PARK_SOLIDS } from './peoples-park.js';
@@ -224,8 +225,15 @@ async function main() {
   const signs = buildStreetSigns(cityData.roads, streetNames, world, groundAt);
   scene.add(signs);
 
-  let game = null;
+  let game = null, sound = null;
   if (view === null) {
+    let storage = null;
+    try { storage = window.localStorage; } catch {}
+    sound = createSoundPlayer({ water: cityData.water, storage });
+    const soundState = document.getElementById('sound-state');
+    function showSoundState() {
+      if (soundState) soundState.textContent = sound.on ? 'on' : 'off';
+    }
     game = createGame({
       camera,
       scene,
@@ -240,7 +248,11 @@ async function main() {
       lines,
       roads: cityData.roads,
       pubData,
-      roomData
+      roomData,
+      onSoundKey() {
+        sound.toggle();
+        showSoundState();
+      }
     });
     Object.assign(window.__game, {
       world,
@@ -251,6 +263,8 @@ async function main() {
       cameras: game.cameras,
       game
     });
+    window.__game.sound = sound;
+    showSoundState();
   } else {
     Object.assign(window.__game, { world, alien, castle, saucer });
   }
@@ -269,6 +283,7 @@ async function main() {
       else saucer.update(dt);
       environment.update(dt, game ? game.focus : view.target);
       if (!(game && game.indoors)) rain.update(dt, camera.position, terrain.heightAt, game ? groundAt(game.player.position.x, game.player.position.z) : 0);
+      if (sound) sound.update(dt, game.sound, game.indoors ? 0 : rain.intensity);
       renderer.render(scene, camera);
 
       if (firstFrame) {

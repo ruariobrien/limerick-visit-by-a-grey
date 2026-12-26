@@ -26,6 +26,7 @@ Opening `index.html` by double-click does not work, because the browser then may
 | F | say hello |
 | Enter | go into the pub at its door, or into a historical site |
 | L | fly home (press twice) |
+| N | sound on / off |
 | H | hide help |
 
 ## In the pub
@@ -63,6 +64,8 @@ The Curragower is in its real place and its name is real; its front, its room, i
 The steps at the city end of Sarsfield Bridge are real: one flight on each side of the bridge. In the game both go down to a landing at the water, because the game's quays are level with the bridge.
 
 It is a game, not a survey. Long buildings on hills lean a little with the ground.
+
+All sounds are made by the browser itself; there are no recordings.
 
 ## Folders
 

@@ -175,5 +175,13 @@ export function createAlien() {
   // any clocks.
   update(0, 0);
 
-  return { group, eyeHeight, setHeadVisible, update };
+  return {
+    group,
+    eyeHeight,
+    setHeadVisible,
+    update,
+    get phase() {
+      return phase;
+    }
+  };
 }
