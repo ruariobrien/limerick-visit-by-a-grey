@@ -196,8 +196,8 @@ test('a bridge is walkable but its side is not', () => {
   ok(world.canStand(0, 0, 0.5), 'bridge over water should be standable');
   ok(!world.onBridge(0, 3.1), 'outside the bridge allowance should not be a bridge');
   ok(!world.canStand(0, 4, 0.5), 'water beside the bridge should block');
-  const sideStep = world.move(0, 2.999, 0, 0.2, 0.5);
-  eq(sideStep, { x: 0, z: 2.999 });
+  const sideStep = world.move(0, 1.499, 0, 0.2, 0.5);
+  eq(sideStep, { x: 0, z: 1.499 });
 });
 
 test('wide bridge allowances are found by canStand', () => {
@@ -206,8 +206,8 @@ test('wide bridge allowances are found by canStand', () => {
     water: [{ p: rectangle(-5, 40, 5, 50) }],
     roads: [{ p: [[-10, 35], [10, 35]], w: 20, b: 1 }]
   });
-  ok(world.onBridge(0, 46), 'point should be at the wide bridge allowance');
-  ok(world.canStand(0, 46, 0.5), 'wide bridge should override water at its edge');
+  ok(world.onBridge(0, 44.5), 'point should be at the wide bridge allowance');
+  ok(world.canStand(0, 44.5, 0.5), 'wide bridge should override water at its edge');
 });
 
 test('a hole in a building is a standable courtyard', () => {
@@ -402,6 +402,99 @@ test('a lane over water is not standable', () => {
   });
   ok(world.isWater(0, 0), 'lane should still be over water');
   ok(!world.canStand(0, 0, 0.35), 'lane should not override water');
+});
+
+test('a width 10 bridge accounts for the standing radius', () => {
+  const world = createCollision({
+    bounds,
+    water: [{ p: rectangle(-10, -10, 10, 10) }],
+    roads: [{ p: [[-10, 0], [10, 0]], w: 10, b: 1 }]
+  });
+  ok(world.canStand(0, 4.6, 0.35), '4.6 m from a width 10 bridge should be standable');
+  ok(!world.canStand(0, 4.7, 0.35), '4.7 m from a width 10 bridge should be water');
+});
+
+test('a width 1 bridge uses the minimum standing limit', () => {
+  const world = createCollision({
+    bounds,
+    water: [{ p: rectangle(-5, -5, 5, 5) }],
+    roads: [{ p: [[-5, 0], [5, 0]], w: 1, b: 1 }]
+  });
+  ok(world.canStand(0, 0.39, 0.35), 'the minimum bridge limit should allow 0.39 m');
+  ok(!world.canStand(0, 0.45, 0.35), 'the minimum bridge limit should block 0.45 m');
+});
+
+test('an open bridge end has a half metre allowance over water', () => {
+  const world = createCollision({
+    bounds,
+    water: [{ p: rectangle(-5, -5, 5, 5) }],
+    roads: [{ p: [[-5, 0], [0, 0]], w: 4, b: 1 }]
+  });
+  ok(world.canStand(0.45, 0, 0.35), '0.45 m past an open end should be standable');
+  ok(!world.canStand(0.55, 0, 0.35), '0.55 m past an open end should be water');
+});
+
+test('two bridge roads can be walked across their shared angled end', () => {
+  const world = createCollision({
+    bounds,
+    water: [{ p: rectangle(-10, -10, 10, 10) }],
+    roads: [
+      { p: [[-8, 0], [0, 0]], w: 4, b: 1 },
+      { p: [[0, 0], [0, 8]], w: 4, b: 1 }
+    ]
+  });
+  const points = [[-4, 0], [0.8, -1.2], [0, 4]];
+  walkLane(world, points);
+  walkLane(world, points.slice().reverse());
+});
+
+test('a bend within one bridge road can be walked round both ways', () => {
+  const world = createCollision({
+    bounds,
+    water: [{ p: rectangle(-10, -10, 10, 10) }],
+    roads: [{ p: [[-8, 0], [0, 0], [0, 8]], w: 4, b: 1 }]
+  });
+  const points = [[-4, 0], [0.8, -1.2], [0, 4]];
+  walkLane(world, points);
+  walkLane(world, points.slice().reverse());
+});
+
+test('a bridge connects land on both sides at the middle and near its limit', () => {
+  const world = createCollision({
+    bounds,
+    water: [{ p: rectangle(-5, -5, 5, 5) }],
+    roads: [{ p: [[-10, 0], [10, 0]], w: 4, b: 1 }]
+  });
+  const insideLimit = Math.max(4 / 2 - SWEEP_RADIUS, 0.4) - 0.1;
+  for (const offset of [0, insideLimit]) {
+    const points = [[-8, offset], [8, offset]];
+    walkLane(world, points);
+    walkLane(world, points.slice().reverse());
+  }
+});
+
+test('walking at a quay keeps the centre at least one radius from its edge', () => {
+  const world = createCollision({
+    bounds,
+    water: [{ p: rectangle(0, -10, 10, 10) }]
+  });
+  const result = world.move(-2, 0, 2, 0, SWEEP_RADIUS);
+  ok(result.x <= -SWEEP_RADIUS + 1e-9, 'the centre should not cross the quay clearance');
+  ok(world.canStand(result.x, result.z, SWEEP_RADIUS), 'quay result should be standable');
+});
+
+test('two water polygons sharing an edge can be crossed under a bridge', () => {
+  const world = createCollision({
+    bounds,
+    water: [
+      { p: rectangle(-5, -5, 0, 5) },
+      { p: rectangle(0, -5, 5, 5) }
+    ],
+    roads: [{ p: [[-10, 0], [10, 0]], w: 4, b: 1 }]
+  });
+  const points = [[-8, 0], [8, 0]];
+  walkLane(world, points);
+  walkLane(world, points.slice().reverse());
 });
 
 done();
