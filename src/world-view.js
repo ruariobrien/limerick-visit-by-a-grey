@@ -2,7 +2,7 @@ import { approach, wishDirection } from './motion.js';
 
 const MAX_DT = 0.1;
 const INITIAL_HEIGHT = 180;
-const MIN_HEIGHT = 15;
+const MIN_HEIGHT = 30;
 const MAX_HEIGHT = 600;
 const ENTER_DISTANCE = 140;
 const HEIGHT_RATE = 0.8;

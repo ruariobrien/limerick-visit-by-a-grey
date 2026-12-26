@@ -88,7 +88,7 @@ test('E and Q change height exponentially and respect both limits', () => {
   input.keys.delete('KeyE');
   input.keys.add('KeyQ');
   for (let i = 0; i < 100; i++) view.update(0.1);
-  eq(view.height, 15);
+  eq(view.height, 30);
 });
 
 test('the wheel applies eight percent per notch', () => {

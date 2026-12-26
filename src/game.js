@@ -86,6 +86,7 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
     if (state !== 'title') return;
     state = 'landing';
     startButton.blur();
+    input.lock();
     input.capture(false);
     player.enabled = false;
     alien.group.visible = false;
@@ -140,7 +141,10 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
     if (state === 'playing') cameras.toggleView();
   });
   input.onPress('KeyM', () => {
-    if (state === 'playing') cameras.toggleWorld(player);
+    if (state === 'playing') {
+      input.releaseKeys();
+      cameras.toggleWorld(player);
+    }
   });
   input.onPress('KeyH', () => {
     if (state === 'playing') {
@@ -151,6 +155,7 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   input.onPress('KeyR', () => {
     if (state === 'playing') {
       player.teleport(castle.gate.x, castle.gate.z - 3, Math.PI);
+      if (cameras.mode === 'world') cameras.toggleWorld(player);
     }
   });
 

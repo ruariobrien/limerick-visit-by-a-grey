@@ -71,8 +71,9 @@ export function createInput(element) {
     if (isMetaRelease(event) || shouldIgnoreKey(event)) return;
     const code = event.code;
     if (GAME_KEYS.has(code) && typeof event.preventDefault === 'function') event.preventDefault();
+    if (event.repeat) return;
     const wasDown = keys.has(code); keys.add(code);
-    if (event.repeat || wasDown) return;
+    if (wasDown) return;
     const handlers = pressHandlers.get(code);
     if (handlers == null) return;
     for (const handler of handlers) handler(event);
@@ -84,7 +85,8 @@ export function createInput(element) {
     if (typeof event.code === 'string') keys.delete(event.code);
   }
 
-  function forget() { keys.clear(); dragging = false; }
+  function releaseKeys() { keys.clear(); }
+  function forget() { releaseKeys(); dragging = false; }
   function onVisibilityChange() { if (doc && (doc.hidden || doc.visibilityState === 'hidden')) forget(); }
   function isLocked() { return element != null && doc != null && doc.pointerLockElement === element; }
 
@@ -96,29 +98,43 @@ export function createInput(element) {
   }
 
   function onMouseDown(event) {
-    if (disposed || event == null || isLocked() || dragging) return;
+    if (disposed || event == null || isLocked() || dragging || event.ctrlKey) return;
     if (event.button != null && event.button !== 0) return;
     dragging = true;
   }
   function onMouseMove(event) {
     if (disposed || event == null) return;
+    if (dragging && event.buttons === 0) {
+      dragging = false;
+      return;
+    }
     if (isLocked() || dragging) addLook(event.movementX, event.movementY);
   }
   function onMouseUp(event) {
     if (disposed || event == null) return;
     dragging = false;
   }
+  function onContextMenu(event) {
+    if (disposed || event == null) return;
+    if (typeof event.preventDefault === 'function') event.preventDefault();
+    forget();
+  }
 
-  function onClick(event) {
-    if (disposed || event == null || !captureEnabled || isLocked()) return;
-    if (event.button != null && event.button !== 0) return;
-    if (typeof element.requestPointerLock !== 'function') return;
+  function lock() {
+    if (disposed || isLocked()) return;
+    if (element == null || typeof element.requestPointerLock !== 'function') return;
     try {
       const result = element.requestPointerLock();
       if (result && typeof result.then === 'function') Promise.resolve(result).catch(() => {});
     } catch {
       // Pointer lock can be refused; dragging remains available.
     }
+  }
+
+  function onClick(event) {
+    if (disposed || event == null || !captureEnabled || isLocked()) return;
+    if (event.button != null && event.button !== 0) return;
+    lock();
   }
 
   function onWheel(event) {
@@ -130,6 +146,11 @@ export function createInput(element) {
     const clamped = Math.max(-1, Math.min(1, delta * scale / PIXELS_PER_NOTCH));
     if (!Number.isFinite(clamped)) return;
     wheel += clamped; if (!Number.isFinite(wheel)) wheel = 0;
+  }
+
+  function onGesture(event) {
+    if (disposed || event == null) return;
+    if (typeof event.preventDefault === 'function') event.preventDefault();
   }
 
   function takeLook(out) {
@@ -151,8 +172,11 @@ export function createInput(element) {
     unlisten(win, 'blur', forget);
     unlisten(element, 'mousedown', onMouseDown);
     unlisten(element, 'click', onClick);
+    unlisten(element, 'contextmenu', onContextMenu);
     unlisten(element, 'wheel', onWheel);
     unlisten(doc, 'visibilitychange', onVisibilityChange);
+    unlisten(doc, 'gesturestart', onGesture);
+    unlisten(doc, 'gesturechange', onGesture);
     keys.clear(); pressHandlers.clear(); captureEnabled = false; dragging = false;
     lookX = 0; lookY = 0; wheel = 0;
   }
@@ -164,8 +188,11 @@ export function createInput(element) {
   listen(win, 'blur', forget);
   listen(element, 'mousedown', onMouseDown);
   listen(element, 'click', onClick);
+  listen(element, 'contextmenu', onContextMenu);
   listen(element, 'wheel', onWheel, { passive: false });
   listen(doc, 'visibilitychange', onVisibilityChange);
+  listen(doc, 'gesturestart', onGesture, { passive: false });
+  listen(doc, 'gesturechange', onGesture, { passive: false });
 
-  return { keys, down, axis, takeLook, takeWheel, onPress, capture, dispose };
+  return { keys, down, axis, takeLook, takeWheel, onPress, capture, lock, releaseKeys, dispose };
 }

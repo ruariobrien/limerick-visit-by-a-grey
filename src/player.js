@@ -122,13 +122,14 @@ export function createPlayer(options) {
     const actualSpeed = Math.hypot(velocity.x, velocity.z);
     player.speed = approach(player.speed, actualSpeed, 12, step);
 
-    const distance = Math.hypot(actualX, actualZ);
-    if (distance > 0 && Number.isFinite(distance)) {
-      // Backing straight up is a movement input, not a request to make the
-      // alien turn around. Other movement follows the actual slid direction.
+    if (forward !== 0 || strafe !== 0) {
+      // Backing straight up keeps the facing direction. Other movement follows
+      // the real slide when there is enough of one, or the wished direction.
       const targetYaw = forward < 0 && strafe === 0
         ? player.yaw
-        : Math.atan2(-actualX, -actualZ);
+        : actualSpeed > 0.8
+          ? Math.atan2(-actualX, -actualZ)
+          : Math.atan2(-wish.x, -wish.z);
       player.bodyYaw = approachAngle(player.bodyYaw, targetYaw, 10, step);
     }
 
