@@ -136,10 +136,10 @@ for (let i = 0; i < FREE_SEARCH_DIRECTIONS; i++) {
   FREE_DIRECTIONS.push({ x: Math.cos(angle), z: Math.sin(angle) });
 }
 
-const TURNS = [20, -20, 40, -40, 60, -60, 80, -80].map(degrees => {
+const TURNS = [10, -10, 20, -20, 30, -30, 40, -40, 50, -50, 60, -60, 70, -70, 80, -80].map(degrees => {
   const angle = degrees * Math.PI / 180;
   const cosine = Math.cos(angle);
-  return { cosine, sine: Math.sin(angle) };
+  return { cosine, sine: Math.sin(angle), cosineSquared: cosine * cosine };
 });
 
 function isOpenCanopy(building) {
@@ -355,6 +355,9 @@ export function createCollision(city, extraSolids = []) {
     const steps = Math.ceil(length / MAX_SUBSTEP);
     const stepX = dx / steps;
     const stepZ = dz / steps;
+    const stepLengthSquared = stepX * stepX + stepZ * stepZ;
+    const xAxisProgress = stepX * stepX;
+    const zAxisProgress = stepZ * stepZ;
     let currentX = x;
     let currentZ = z;
 
@@ -367,22 +370,50 @@ export function createCollision(city, extraSolids = []) {
         continue;
       }
 
-      if (stepX !== 0 && canStand(currentX + stepX, currentZ, r)) {
-        currentX += stepX;
-        continue;
-      }
-      if (stepZ !== 0 && canStand(currentX, currentZ + stepZ, r)) {
-        currentZ += stepZ;
-        continue;
-      }
-
+      // A zero other component makes an axis candidate the full step already checked.
+      const hasTwoAxes = stepX !== 0 && stepZ !== 0;
+      let xAxisRemaining = hasTwoAxes && xAxisProgress > 0;
+      let zAxisRemaining = hasTwoAxes && zAxisProgress > 0;
+      let turnIndex = 0;
       let slid = false;
-      for (const turn of TURNS) {
-        const candidateX = currentX +
-          (stepX * turn.cosine - stepZ * turn.sine) * turn.cosine;
-        const candidateZ = currentZ +
-          (stepX * turn.sine + stepZ * turn.cosine) * turn.cosine;
-        if (canStand(candidateX, candidateZ, r)) {
+
+      // Merge the axis candidates into the fixed, decreasing-turn order.
+      // Equal-progress turned steps retain their fixed +/- order.
+      while (turnIndex < TURNS.length || xAxisRemaining || zAxisRemaining) {
+        let candidateKind = 0;
+        let candidateProgress = -1;
+        if (turnIndex < TURNS.length) {
+          candidateProgress = stepLengthSquared * TURNS[turnIndex].cosineSquared;
+        }
+        if (xAxisRemaining && xAxisProgress > candidateProgress) {
+          candidateKind = 1;
+          candidateProgress = xAxisProgress;
+        }
+        if (zAxisRemaining && zAxisProgress > candidateProgress) {
+          candidateKind = 2;
+          candidateProgress = zAxisProgress;
+        }
+
+        let candidateX;
+        let candidateZ;
+        if (candidateKind === 0) {
+          const turn = TURNS[turnIndex];
+          candidateX = currentX +
+            (stepX * turn.cosine - stepZ * turn.sine) * turn.cosine;
+          candidateZ = currentZ +
+            (stepX * turn.sine + stepZ * turn.cosine) * turn.cosine;
+          turnIndex++;
+        } else if (candidateKind === 1) {
+          candidateX = currentX + stepX;
+          candidateZ = currentZ;
+          xAxisRemaining = false;
+        } else {
+          candidateX = currentX;
+          candidateZ = currentZ + stepZ;
+          zAxisRemaining = false;
+        }
+
+        if (candidateProgress > 0 && canStand(candidateX, candidateZ, r)) {
           currentX = candidateX;
           currentZ = candidateZ;
           slid = true;

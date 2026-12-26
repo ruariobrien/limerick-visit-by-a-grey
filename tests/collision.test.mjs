@@ -7,6 +7,81 @@ function rectangle(xmin, zmin, xmax, zmax) {
   return [[xmin, zmin], [xmax, zmin], [xmax, zmax], [xmin, zmax]];
 }
 
+const SWEEP_STEPS = 600;
+const SWEEP_RADIUS = 0.35;
+const SWEEP_START_DISTANCE = SWEEP_RADIUS + 0.01;
+
+function makeSweepWall(angle) {
+  const tx = Math.cos(angle);
+  const tz = Math.sin(angle);
+  const nx = -tz;
+  const nz = tx;
+  const extent = 300;
+  const world = createCollision({
+    bounds: [-100, -100, 100, 100],
+    buildings: [{ p: [
+      [-extent * tx, -extent * tz],
+      [extent * tx, extent * tz],
+      [extent * tx + extent * nx, extent * tz + extent * nz],
+      [-extent * tx + extent * nx, -extent * tz + extent * nz]
+    ] }]
+  });
+  return { world, tx, tz, nx, nz };
+}
+
+function checkWallSweep(angle, step) {
+  const wall = makeSweepWall(angle);
+  for (let degrees = 15; degrees <= 85; degrees += 5) {
+    const heading = degrees * Math.PI / 180;
+    const cosine = Math.cos(heading);
+    const sine = Math.sin(heading);
+    for (const side of [-1, 1]) {
+      const startX = -SWEEP_START_DISTANCE * wall.nx;
+      const startZ = -SWEEP_START_DISTANCE * wall.nz;
+      let x = startX;
+      let z = startZ;
+      const dx = step * (cosine * wall.nx + side * sine * wall.tx);
+      const dz = step * (cosine * wall.nz + side * sine * wall.tz);
+      ok(wall.world.canStand(startX, startZ, SWEEP_RADIUS),
+        `sweep start should be standable at ${degrees} degrees`);
+      for (let i = 0; i < SWEEP_STEPS; i++) {
+        const result = wall.world.move(x, z, dx, dz, SWEEP_RADIUS);
+        x = result.x;
+        z = result.z;
+        ok(wall.world.canStand(x, z, SWEEP_RADIUS),
+          `unstandable position at ${degrees} degrees, side ${side}, move ${i}`);
+      }
+      const progress = side * ((x - startX) * wall.tx + (z - startZ) * wall.tz);
+      const ideal = step * SWEEP_STEPS * sine;
+      ok(progress >= 0.85 * ideal,
+        `only ${progress} m of ${ideal} m ideal slide at ${degrees} degrees, side ${side}, step ${step}`);
+    }
+  }
+}
+
+function checkTinyCrossAxis(step) {
+  const wall = makeSweepWall(-Math.PI / 4);
+  const ideal = step * SWEEP_STEPS * Math.sin(Math.PI / 4);
+  for (const dz of [0, 1e-9, -1e-9, 1e-4, -1e-4]) {
+    const startX = -SWEEP_START_DISTANCE * wall.nx;
+    const startZ = -SWEEP_START_DISTANCE * wall.nz;
+    let x = startX;
+    let z = startZ;
+    ok(wall.world.canStand(startX, startZ, SWEEP_RADIUS),
+      'tiny-component sweep start should be standable');
+    for (let i = 0; i < SWEEP_STEPS; i++) {
+      const result = wall.world.move(x, z, step, dz, SWEEP_RADIUS);
+      x = result.x;
+      z = result.z;
+      ok(wall.world.canStand(x, z, SWEEP_RADIUS),
+        `unstandable tiny-component position for dz ${dz}, move ${i}`);
+    }
+    const progress = (x - startX) * wall.tx + (z - startZ) * wall.tz;
+    ok(progress >= 0.9 * ideal,
+      `only ${progress} m of ${ideal} m ideal slide for dz ${dz}, step ${step}`);
+  }
+}
+
 test('pointInRing handles both windings and degenerate rings', () => {
   const ring = rectangle(0, 0, 10, 10);
   ok(pointInRing(5, 5, ring), 'centre should be inside');
@@ -55,6 +130,26 @@ test('movement slides along a 45 degree wall', () => {
   ok(result.x < 0, 'the diagonal wall should still block eastward progress');
   ok(result.z < -0.05, 'the rotated fallback should slide along the diagonal');
   ok(world.canStand(result.x, result.z, 0.2), 'diagonal slide should be standable');
+});
+
+test('ranked sliding covers both sides of a 45 degree wall', () => {
+  for (const step of [0.0367, 0.117]) {
+    checkWallSweep(-Math.PI / 4, step);
+  }
+});
+
+test('tiny cross-axis components do not stall diagonal sliding', () => {
+  for (const step of [0.0367, 0.117]) {
+    checkTinyCrossAxis(step);
+  }
+});
+
+test('ranked sliding covers 30 degree and axis-parallel walls', () => {
+  for (const angle of [Math.PI / 6, 0, Math.PI / 2]) {
+    for (const step of [0.0367, 0.117]) {
+      checkWallSweep(angle, step);
+    }
+  }
 });
 
 test('a large step cannot tunnel through a thin building', () => {
