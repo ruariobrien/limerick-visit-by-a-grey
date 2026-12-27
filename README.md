@@ -1,6 +1,64 @@
-# Limerick, a walk for a small grey alien.
+# Limerick: a visit by a Grey
 
-Limerick is a browser game. A grey alien lands beside King John's Castle and explores Limerick city on foot, in the rain; 15 sites explain themselves when it comes near, and the locals have something to say. Across the river from the castle it can go into the Curragower for a pint. When it has seen enough, it flies home.
+A small grey alien crosses the galaxy, picks one city on Earth, and lands in Limerick. In the rain. On purpose.
+
+This is a browser game. You are the alien. You park the saucer beside King John's Castle, walk the real streets of Limerick, get told the history by buildings and the weather by locals, go for a pint, and fly home with opinions.
+
+![The alien in front of King John's Castle, tricolour flying](docs/screenshots/castle.jpg)
+
+> *Alien field note: "Excellent landing pad. The locals built walls around it for me."*
+
+## Who made this (no humans typed the code)
+
+The game was **coded by a Mistral AI model running locally on a Mac, guided by Claude Opus 5.6** as team lead. Opus planned each task, Mistral wrote the code, and Opus reviewed, tested and sent it back when it was not good enough, across 33 tasks: the city, the hills, the castle, the alien, the locals, the sounds.
+
+The later chapter (the pub, the traffic, the street signs, the insides of the historical sites and the flight home) was added by Claude Fable 5.2, working directly.
+
+A human from Limerick supplied the direction, the local knowledge and the complaints. Typical review comments: "flag at castle is not irish flag", "the bridges have side walks", and "we need a donkey".
+
+## What a Grey gets up to in Limerick
+
+### Goes for a pint
+
+The Curragower is on Clancy's Strand, across the river from the castle, where it is in real life. The alien stands on a crate, because the bar was built for taller species. It can order a pint and food, talk back and forth with the regulars, and ask for a song. The whole pub sings "The Wild Rover" and the alien claps in the right places.
+
+![Inside the Curragower: a regular asks the alien a question](docs/screenshots/pub.jpg)
+
+### Meets the traffic
+
+European hatchbacks with Limerick plates keep to the left. So does a donkey and cart with milk churns, at its own speed, with a queue behind it. Everything stops for the alien, which is more than can be said for the rain.
+
+![A donkey and cart in the city centre](docs/screenshots/donkey.jpg)
+
+### Reads the signs
+
+Street name plates are in Irish and English, as they should be. Shop names are real ones from OpenStreetMap, on the buildings they belong to.
+
+![A blue bilingual street name plate](docs/screenshots/sign.jpg)
+
+### Goes inside
+
+King John's Castle, St Mary's Cathedral, St John's Cathedral and the Hunt Museum can be entered. A guide in each tells the history. The alien whispers in the cathedral, like everybody else.
+
+![The nave of St Mary's Cathedral with the verger](docs/screenshots/st-marys.jpg)
+
+### Says goodbye properly
+
+Press L twice. The saucer does a lap of the city for one last look, then climbs until the whole Earth is in the window, with a small glow where Limerick is.
+
+![The saucer flying over Limerick](docs/screenshots/flyby.jpg)
+
+![The saucer in front of the Earth, Ireland towards the camera](docs/screenshots/earth.jpg)
+
+![The goodbye: thank you for the memories, Limerick](docs/screenshots/goodbye.jpg)
+
+## Things to know before you complain
+
+- It rains the whole time. This is not a bug. It is Limerick.
+- The alien cannot swim, and has stopped trying.
+- The continents on the Earth were drawn by hand from a few points each. Geographers should look away.
+- The music is made by the browser from sine waves, with no sound files. It is recognisably a session, in the way a child's drawing is recognisably a horse.
+- The history is told carefully, with hedges where tradition is uncertain. If you are from Limerick and something is wrong, you are probably right.
 
 ## Start
 
