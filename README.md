@@ -1,5 +1,7 @@
 # Limerick: a visit by a Grey
 
+**Code: Mistral AI (a model running locally on a Mac) · Team lead: Claude Opus 5.6 · Later chapter: Claude Fable 5.2 · Direction and complaints: a human from Limerick**
+
 A small grey alien crosses the galaxy, picks one city on Earth, and lands in Limerick. In the rain. On purpose.
 
 This is a browser game. You are the alien. You park the saucer beside King John's Castle, walk the real streets of Limerick, get told the history by buildings and the weather by locals, go for a pint, and fly home with opinions.
@@ -13,6 +15,8 @@ This is a browser game. You are the alien. You park the saucer beside King John'
 The game was **coded by a Mistral AI model running locally on a Mac, guided by Claude Opus 5.6** as team lead. Opus planned each task, Mistral wrote the code, and Opus reviewed, tested and sent it back when it was not good enough, across 33 tasks: the city, the hills, the castle, the alien, the locals, the sounds.
 
 The later chapter (the pub, the traffic, the street signs, the insides of the historical sites and the flight home) was added by Claude Fable 5.2, working directly.
+
+GitHub's contributor list on this page shows Claude and not Mistral. That is only because the list is built from account names attached to commits, and the local Mistral model has no GitHub account. Mistral wrote most of the code.
 
 A human from Limerick supplied the direction, the local knowledge and the complaints. Typical review comments: "flag at castle is not irish flag", "the bridges have side walks", and "we need a donkey".
 
