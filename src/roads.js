@@ -17,6 +17,13 @@ const CLEARANCE_OFFSET = 0.6;
 const SAMPLE_STEP = 1;
 const MINIMUM_RUN_LENGTH = 1;
 const RAILING_WIDTH_LIMIT = 5;
+const FOOTPATH_HEIGHT = 0.07;
+
+// How wide each footpath of a bridge is; none on a bridge too narrow for cars.
+export function footpathWidth(roadWidth) {
+  if (!(roadWidth >= 6)) return 0;
+  return roadWidth >= 9 ? 1.7 : 0.85;
+}
 const RAILING_POST_SPACING = 1.6;
 const RAILING_HEIGHT = 1.1;
 const RAILING_OFFSET = 0.25;
@@ -433,6 +440,28 @@ function addRoadGeometry(road, layerSink, stoneSink) {
   }
 }
 
+// Raised footpaths along both sides of a bridge wide enough for cars.
+function addBridgeFootpaths(road, pavingSink, stoneSink, paving) {
+  const wide = footpathWidth(road.width);
+  if (wide === 0) return;
+  const top = road.layer.y + FOOTPATH_HEIGHT;
+  const inner = road.halfWidth - wide;
+  for (const segment of road.segments) {
+    for (const side of [1, -1]) {
+      const outerA = offsetPoint(segment.a, segment.left, side * road.halfWidth);
+      const outerB = offsetPoint(segment.b, segment.left, side * road.halfWidth);
+      const innerA = offsetPoint(segment.a, segment.left, side * inner);
+      const innerB = offsetPoint(segment.b, segment.left, side * inner);
+      addFlatQuad(pavingSink, side === 1 ? [outerA, innerA, innerB, outerB] : [innerA, outerA, outerB, innerB],
+        top, paving.colour, true, ROAD_UV_METRES);
+      // The kerb faces the traffic.
+      addVerticalQuad(stoneSink, atY(innerA, road.layer.y), atY(innerA, top),
+        atY(innerB, top), atY(innerB, road.layer.y),
+        [-side * segment.left[0], 0, -side * segment.left[1]], STONE_COLOUR, STONE_UV_METRES);
+    }
+  }
+}
+
 function buildRoadIndex(roads) {
   const grid = new Map();
   const overflow = [];
@@ -791,6 +820,8 @@ function getMaterials() {
   }
   return {
     layers,
+    // Raised above the road, so it is drawn as an ordinary surface, not a painted ground layer.
+    footpath: texturedMaterial(paving, 0.035),
     limestone: texturedMaterial(stone, 0.04),
     railing: new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -835,6 +866,11 @@ export function buildRoads(city) {
     addRoadGeometry(road, layerSink, stoneSink);
 
     if (!road.bridge) continue;
+    const paving = LAYER_SPECS.find(spec => spec.key === 'paths');
+    if (paving) {
+      addBridgeFootpaths(road, bucketFor(buckets, `footpath:${tile}`, materials.footpath,
+        `bridge-footpath-tile-${tile}`, false), stoneSink, paving);
+    }
     const railing = road.width < RAILING_WIDTH_LIMIT;
     const railingSink = railing ? bucketFor(buckets, `railing:${tile}`,
       materials.railing, `bridge-railing-tile-${tile}`, true) : null;

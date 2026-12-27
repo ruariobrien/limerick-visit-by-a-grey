@@ -51,7 +51,7 @@ Four sites can be entered: King John's Castle, St Mary's Cathedral, St John's Ca
 
 ## On the streets
 
-Cars, a van, a donkey and cart and a horse and sulky drive on the left. They queue behind the slow ones and stop for the alien. Corners have blue name plates in Irish and English. Lanes that meet a main road have STOP signs, and main roads have 50 km/h signs.
+Cars, a van, a donkey and cart and a horse and sulky drive on the left. They queue behind the slow ones and stop for the alien. Corners have blue name plates in Irish and English. Lanes that meet a main road have STOP signs, and main roads have 50 km/h signs. The road bridges have a raised footpath with a kerb on each side.
 
 ## What is real and what is not
 
