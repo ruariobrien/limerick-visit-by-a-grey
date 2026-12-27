@@ -13,6 +13,9 @@ import { nearDoor, earshot, leavePoint, doorPoint } from './pub-logic.js';
 import { createFarewell } from './farewell.js';
 import { createTraffic } from './traffic.js';
 import { createInteriors } from './interiors.js';
+import { createSpace } from './space.js';
+import { wrapAngle } from './motion.js';
+import { LIFT_SECONDS, TOUR_SECONDS, SPACE_FAREWELL, TOUR, tourProgress, departureStage } from './departure-logic.js';
 import { footfall } from './sound-logic.js';
 
 const MAX_DELTA = 0.1;
@@ -157,6 +160,72 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
   const leaveButton = document.getElementById('leave-button');
   const farewell = createFarewell(document.getElementById('farewell'));
   let switching = false, leaveArmed = 0, leavingTime = 0, songs = 0;
+  // The way home: a lap of the city, then the Earth from space.
+  let tour = null, space = null, spaceView = null;
+  const tourAt = new THREE.Vector3(), tourAhead = new THREE.Vector3(), tourLocal = new THREE.Vector3();
+  const chase = new THREE.Vector3(), chaseLook = new THREE.Vector3();
+  const tourNote = document.getElementById('tour-note');
+  let tourYaw = 0, tourBank = 0;
+
+  function beginTour() {
+    saucerCraft.getWorldPosition(saucerPosition);
+    tour = new THREE.CatmullRomCurve3(
+      [saucerPosition.clone(), ...TOUR.map(([x, y, z]) => new THREE.Vector3(x, y, z))], false, 'centripetal');
+    tour.arcLengthDivisions = 600;
+    chase.copy(camera.position);
+    chaseLook.copy(saucerPosition);
+  }
+
+  function updateTour(step, seconds) {
+    if (tour === null) beginTour();
+    const u = tourProgress(seconds);
+    tour.getPointAt(u, tourAt);
+    tour.getPointAt(Math.min(1, u + 0.012), tourAhead);
+    const heading = Math.atan2(-(tourAhead.x - tourAt.x), -(tourAhead.z - tourAt.z));
+    const turn = wrapAngle(heading - tourYaw);
+    tourBank += (Math.max(-0.5, Math.min(0.5, -turn * 4)) - tourBank) * Math.min(1, step * 2.5);
+    tourYaw = heading;
+    tourLocal.copy(tourAt);
+    saucer.group.worldToLocal(tourLocal);
+    saucer.flyTo(tourLocal.x, tourLocal.y, tourLocal.z, seconds * 0.9, tourBank);
+    saucer.update(step);
+    // The camera follows behind and above, looking past the saucer at what is coming.
+    const fx = -Math.sin(heading), fz = -Math.cos(heading);
+    const ease = 1 - Math.exp(-step * 4);
+    chase.x += (tourAt.x - fx * 20 - chase.x) * ease;
+    chase.y += (tourAt.y + 8 - chase.y) * ease;
+    chase.z += (tourAt.z - fz * 20 - chase.z) * ease;
+    chaseLook.x += (tourAt.x + fx * 45 - chaseLook.x) * ease;
+    chaseLook.y += (tourAt.y - 14 - chaseLook.y) * ease;
+    chaseLook.z += (tourAt.z + fz * 45 - chaseLook.z) * ease;
+    camera.position.copy(chase);
+    camera.lookAt(chaseLook);
+    focus.set(tourAt.x, 0, tourAt.z);
+    saucerPosition.copy(tourAt);
+    // Name what is passing below.
+    let below = null, nearest = 150;
+    for (const [x, , z, name] of TOUR) {
+      const distance = Math.hypot(x - tourAt.x, z - tourAt.z);
+      if (name !== null && distance < nearest) { nearest = distance; below = name; }
+    }
+    if (tourNote) {
+      tourNote.hidden = below === null;
+      if (below !== null) tourNote.textContent = `One last look: ${below}`;
+    }
+  }
+
+  function beginSpace() {
+    if (space !== null || switching) return;
+    behindFade(() => {
+      space = createSpace();
+      space.begin(saucer);
+      spaceView = { scene: space.scene, camera: space.camera };
+      if (tourNote) tourNote.hidden = true;
+      document.getElementById('farewell').classList.add('over-earth');
+      leavingTime = Math.max(leavingTime, LIFT_SECONDS + TOUR_SECONDS);
+    });
+  }
+
 
   // Darkens the picture, makes the change behind it, and lights it again.
   function behindFade(change) {
@@ -360,6 +429,8 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
     else if (state === 'landing') skipLanding();
     else if (state === 'pub') behindFade(comeOutOfPub);
     else if (state === 'room') behindFade(comeOutOfSite);
+    // Enter cuts the lap of the city short.
+    else if (state === 'leaving') { if (leavingTime > LIFT_SECONDS) beginSpace(); }
     else if (atPubDoor()) behindFade(goIntoPub);
     else {
       const site = siteToEnter();
@@ -471,17 +542,26 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
       focus.copy(interiors.focus);
     } else if (state === 'leaving') {
       leavingTime += step;
-      saucer.update(step);
-      saucerCraft.getWorldPosition(saucerPosition);
-      landingLook.lerp(saucerPosition, 1 - Math.exp(-LANDING_LOOK_RATE * step));
-      camera.position.set(-24, 1.8, -21);
-      camera.lookAt(landingLook);
-      focus.copy(courtyardTarget);
-      if (leavingTime > 4.5) {
-        farewell.show({
-          found: discoveries.count, total: discoveries.total,
-          pints: pub.tab.pints, dishes: pub.tab.dishes, songs
-        });
+      const stage = departureStage(leavingTime);
+      if (space !== null) {
+        space.update(step, camera.aspect);
+        saucerPosition.set(0, 400, 0);
+        if (space.time > SPACE_FAREWELL) {
+          farewell.show({
+            found: discoveries.count, total: discoveries.total,
+            pints: pub.tab.pints, dishes: pub.tab.dishes, songs
+          });
+        }
+      } else if (stage === 'lift') {
+        saucer.update(step);
+        saucerCraft.getWorldPosition(saucerPosition);
+        landingLook.lerp(saucerPosition, 1 - Math.exp(-LANDING_LOOK_RATE * step));
+        camera.position.set(-24, 1.8, -21);
+        camera.lookAt(landingLook);
+        focus.copy(courtyardTarget);
+      } else {
+        updateTour(step, Math.min(TOUR_SECONDS, leavingTime - LIFT_SECONDS));
+        if (stage === 'space') beginSpace();
       }
     } else {
       player.enabled = cameras.mode !== 'world';
@@ -534,7 +614,11 @@ export function createGame({ camera, scene, element, world, castle, saucer, alie
       return state;
     },
     get indoors() {
-      return state === 'pub' || state === 'room';
+      return state === 'pub' || state === 'room' || space !== null;
+    },
+    // The scene and camera to draw in place of the city, once the saucer is in space.
+    get view() {
+      return spaceView;
     }
   };
 }

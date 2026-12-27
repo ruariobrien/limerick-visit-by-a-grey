@@ -26,6 +26,7 @@ Opening `index.html` by double-click does not work, because the browser then may
 | F | say hello |
 | Enter | go into the pub at its door, or into a historical site |
 | L | fly home (press twice) |
+| Enter | while flying home: skip the lap of the city |
 | N | sound on / off |
 | H | hide help |
 
@@ -52,6 +53,10 @@ Four sites can be entered: King John's Castle, St Mary's Cathedral, St John's Ca
 ## On the streets
 
 Cars, a van, a donkey and cart and a horse and sulky drive on the left. They queue behind the slow ones and stop for the alien. Corners have blue name plates in Irish and English. Lanes that meet a main road have STOP signs, and main roads have 50 km/h signs. The road bridges have a raised footpath with a kerb on each side.
+
+## Flying home
+
+Press L twice. The saucer lifts off, flies one lap of the city (Thomond Bridge, the Shannon, Sarsfield Bridge, O'Connell Street, the Milk Market, St John's, Baal's Bridge, St Mary's and the castle), then climbs to space. The last view is the whole Earth with Ireland towards the camera. The continents on it are drawn by hand and are rough outlines.
 
 ## What is real and what is not
 

@@ -575,6 +575,8 @@ export function createSaucer(target) {
   let alienShown = false;
   // Seconds since take-off began, or null while the saucer is not leaving.
   let leaving = null;
+  // Where the game is flying the craft, once it has taken over from the take-off.
+  let flight = null;
 
   function updateLights() {
     const parkedMix = leaving !== null ? 1 - smoothstep(0, 1, leaving)
@@ -658,6 +660,11 @@ export function createSaucer(target) {
       craft.rotation.set(wobble * Math.sin(leaving * 2.7) * 0.04, leaving * 0.4 * rise,
         wobble * Math.cos(leaving * 3.1) * 0.05 + flight * 0.25);
     }
+    if (flight !== null) {
+      legT = rampT = 0;
+      craft.position.set(flight.x, flight.y, flight.z);
+      craft.rotation.set(flight.pitch, flight.yaw, flight.bank);
+    }
     const legAngle = LEG_FOLDED_ANGLE +
       (LEG_DEPLOYED_ANGLE - LEG_FOLDED_ANGLE) * legT;
     for (let i = 0; i < legSwings.length; i++) {
@@ -716,8 +723,14 @@ export function createSaucer(target) {
     applyPose();
   }
 
+  // Flies the craft to a place in the saucer group's own space.
+  function flyTo(x, y, z, yaw = 0, bank = 0, pitch = 0) {
+    flight = { x, y, z, yaw, bank, pitch };
+  }
+
   const api = {
     group,
+    flyTo,
     update,
     skip,
     depart,

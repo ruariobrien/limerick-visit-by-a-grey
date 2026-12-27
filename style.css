@@ -776,3 +776,33 @@ body {
   #fade { transition: none; }
   #farewell { animation: none; }
 }
+
+#tour-note {
+  position: fixed;
+  z-index: 4;
+  bottom: 2.6rem;
+  left: 50%;
+  margin: 0;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  background: rgb(20 28 30 / 78%);
+  color: #f7f1e8;
+  transform: translateX(-50%);
+}
+
+#farewell.over-earth {
+  top: auto;
+  bottom: 1rem;
+  transform: translate(-50%, 0);
+}
+
+@media (min-aspect-ratio: 13/10) {
+  #farewell.over-earth {
+    top: 50%;
+    right: 2rem;
+    bottom: auto;
+    left: auto;
+    width: min(27rem, 42%);
+    transform: translate(0, -50%);
+  }
+}

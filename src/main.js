@@ -284,7 +284,9 @@ async function main() {
       environment.update(dt, game ? game.focus : view.target);
       if (!(game && game.indoors)) rain.update(dt, camera.position, terrain.heightAt, game ? groundAt(game.player.position.x, game.player.position.z) : 0);
       if (sound) sound.update(dt, game.sound, game.indoors ? 0 : rain.intensity);
-      renderer.render(scene, camera);
+      const shot = game ? game.view : null;
+      if (shot) renderer.render(shot.scene, shot.camera);
+      else renderer.render(scene, camera);
 
       if (firstFrame) {
         firstFrame = false;
